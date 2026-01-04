@@ -1,0 +1,5084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Nexus</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; user-select: none; }
+        
+        body {
+            background: #050505; 
+            overflow: hidden;
+            font-family: 'Exo 2', sans-serif;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #phone-wrapper {
+            position: relative;
+            height: 90vh;
+            aspect-ratio: 9 / 16;
+            width: auto;
+            background: #000;
+            border-radius: 20px;
+            box-shadow: 0 0 60px rgba(0,230,118,0.1), 0 0 0 2px #222;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* --- HUD --- */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 90px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start; 
+            padding: 10px 20px;
+            background: rgba(10, 10, 10, 0.9); 
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 50;
+            pointer-events: none; 
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+            transition: background-color 0.3s ease;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            height: 50px;
+            margin-top: 5px;
+            z-index: 5; 
+        }
+
+        /* Difficulty Bar */
+        #diffBarWrap {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 22px;
+            background: rgba(0, 0, 0, 0.6); 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            transition: height 0.3s ease, border-top 0.3s ease;
+        }
+
+        #diffBarFill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00E676, #FFD700, #ff4757, #a29bfe);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+            opacity: 0.9;
+            transition: width 0.2s linear;
+        }
+        
+        #diffText {
+            position: relative;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: #fff;
+            text-shadow: 0 0 4px #000;
+            z-index: 2;
+        }
+
+        .hud-group { display: flex; gap: 15px; align-items: center; pointer-events: auto; }
+        .stat-box { display: flex; flex-direction: column; align-items: flex-start; }
+        .stat-label { font-size: 9px; color: rgba(255,255,255,0.8); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; text-shadow: 0 0 2px #000; }
+        .stat-value { font-size: 18px; font-weight: 900; line-height: 1; text-shadow: 0 0 5px rgba(0,0,0,0.5); }
+
+        .timer-box { 
+            position: absolute; 
+            left: 50%; 
+            top: 10px;
+            transform: translateX(-50%); 
+            text-align: center; 
+        }
+        
+        #timeVal { 
+            font-family: 'Orbitron', monospace; 
+            font-size: 20px; 
+            color: #fff; 
+            letter-spacing: 1px;
+            text-shadow: 0 0 5px #000;
+        }
+
+        #multiplierDisplay {
+            position: absolute;
+            top: 100px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 40px;
+            font-weight: 900;
+            color: rgba(255, 255, 255, 0.15); 
+            text-shadow: 0 0 20px rgba(255,255,255,0.1);
+            pointer-events: none;
+            z-index: 10;
+            transition: all 0.2s;
+        }
+        
+        #multiplierDisplay.active-bonus {
+            color: rgba(255, 0, 255, 0.4);
+            text-shadow: 0 0 30px rgba(255, 0, 255, 0.6);
+            transform: scale(1.1);
+        }
+
+        #scoreVal { color: #fff; }
+        #livesVal { color: #fff; }
+        #chainVal { color: #fff; }
+
+        .btn-icon {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: all 0.2s;
+            color: white;
+        }
+        
+        .btn-icon:active { transform: scale(0.95); background: rgba(255, 255, 255, 0.3); }
+
+        /* Overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 10, 0.96);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(12px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        
+        .overlay.active { opacity: 1; pointer-events: auto; }
+
+        #startScreen {
+            background: radial-gradient(circle at center, rgba(20,20,40,0.95) 0%, rgba(0,0,0,0.98) 100%);
+            border: 2px solid #00d2d3;
+            box-shadow: inset 0 0 50px rgba(0, 210, 211, 0.2);
+            border-radius: 20px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .game-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 56px;
+            font-weight: 900;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 6px;
+            background: linear-gradient(135deg, #00E676 0%, #00d2d3 40%, #3B8BFF 70%, #ff4757 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+            filter: drop-shadow(0 0 30px rgba(0,210,211,0.8));
+            animation: titlePulse 3s ease-in-out infinite alternate;
+        }
+        
+        @keyframes titlePulse {
+            from { 
+                filter: drop-shadow(0 0 30px rgba(0,210,211,0.8));
+                transform: scale(1);
+            }
+            to { 
+                filter: drop-shadow(0 0 50px rgba(0,230,118,0.9)) drop-shadow(0 0 80px rgba(0,210,211,0.5));
+                transform: scale(1.02);
+            }
+        }
+
+        .overlay p {
+            font-family: 'Exo 2', sans-serif;
+            font-size: 15px;
+            color: #b0bec5;
+            margin-bottom: 40px;
+            text-align: center;
+            max-width: 80%;
+            line-height: 1.8;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 20px 0;
+        }
+
+        .rules-container {
+            margin-bottom: 30px;
+            max-width: 85%;
+            text-align: center;
+        }
+
+        .rules-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            color: #00d2d3;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(0, 210, 211, 0.5);
+            animation: titleGlow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            from { text-shadow: 0 0 10px rgba(0, 210, 211, 0.5); }
+            to { text-shadow: 0 0 20px rgba(0, 210, 211, 0.8), 0 0 30px rgba(0, 230, 118, 0.4); }
+        }
+
+        .rules-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .rule-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.03);
+            border-left: 3px solid;
+            border-radius: 0 8px 8px 0;
+            transition: all 0.3s ease;
+        }
+
+        .rule-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateX(5px);
+        }
+
+        .rule-item:nth-child(1) { border-color: #FFD700; }
+        .rule-item:nth-child(2) { border-color: #FF3B3B; }
+        .rule-item:nth-child(3) { border-color: #3B8BFF; }
+        .rule-item:nth-child(4) { border-color: #00E676; }
+
+        .rule-number {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 900;
+            min-width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .rule-item:nth-child(1) .rule-number { color: #FFD700; text-shadow: 0 0 8px #FFD700; }
+        .rule-item:nth-child(2) .rule-number { color: #FF3B3B; text-shadow: 0 0 8px #FF3B3B; }
+        .rule-item:nth-child(3) .rule-number { color: #3B8BFF; text-shadow: 0 0 8px #3B8BFF; }
+        .rule-item:nth-child(4) .rule-number { color: #00E676; text-shadow: 0 0 8px #00E676; }
+
+        .rule-text {
+            font-family: 'Exo 2', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            color: #e0e0e0;
+            text-align: left;
+            letter-spacing: 0.5px;
+        }
+
+        .primary-btn {
+            padding: 18px 60px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+            color: #000;
+            background: linear-gradient(90deg, #00E676, #00d2d3);
+            border: none;
+            border-radius: 4px; 
+            box-shadow: 0 0 25px rgba(0, 230, 118, 0.4);
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .primary-btn::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+            transition: 0.5s;
+        }
+        
+        .primary-btn:hover::after { left: 100%; }
+        .primary-btn:active { transform: scale(0.96); box-shadow: 0 0 10px rgba(0, 230, 118, 0.4); }
+        
+        /* Wiki Screen */
+        #wikiScreen { justify-content: flex-start; padding: 40px 20px; overflow-y: auto; }
+        .wiki-container { width: 100%; max-width: 400px; text-align: left; margin-bottom: 40px; }
+        .wiki-section { margin-bottom: 25px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; }
+        .wiki-section h2 { color: #00d2d3; font-family: 'Orbitron', sans-serif; font-size: 18px; margin-bottom: 10px; }
+        .wiki-list li { margin-bottom: 10px; color: #aaa; font-size: 13px; }
+        .bonus-name { font-family: 'Orbitron', sans-serif; font-weight: bold; margin-right: 10px; }
+
+        /* Warnings & Overlays */
+        #pressureWarning {
+            position: absolute;
+            top: 120px;
+            width: 100%;
+            text-align: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            color: #ff4757;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            text-shadow: 0 0 15px #ff0000;
+            z-index: 40;
+            letter-spacing: 2px;
+        }
+        
+        #bonusOverlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 90;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        #bonusOverlay.active { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+        #bonusIconCanvas { width: 120px; height: 120px; margin-bottom: 10px; filter: drop-shadow(0 0 20px rgba(255,255,255,0.5)); }
+        
+        #bonusDesc {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 32px;
+            font-weight: 900;
+            color: #fff;
+            text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(0,0,0,0.8);
+            white-space: nowrap;
+        }
+
+        .legend { display: flex; gap: 20px; margin-top: 40px; }
+        .legend-dot { 
+            width: 24px; 
+            height: 24px; 
+            border-radius: 50%; 
+            box-shadow: 0 0 10px currentColor;
+            animation: orbGlow 2s ease-in-out infinite;
+        }
+        .legend-dot:nth-child(1) { animation-delay: 0s; }
+        .legend-dot:nth-child(2) { animation-delay: 0.25s; }
+        .legend-dot:nth-child(3) { animation-delay: 0.5s; }
+        .legend-dot:nth-child(4) { animation-delay: 0.75s; }
+        
+        @keyframes orbGlow {
+            0%, 100% { 
+                box-shadow: 0 0 10px currentColor;
+                transform: scale(1);
+            }
+            50% { 
+                box-shadow: 0 0 25px currentColor, 0 0 40px currentColor;
+                transform: scale(1.15);
+            }
+        }
+
+        /* Game Over Screen Styles */
+        .gameover-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .gameover-header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .glitch-text {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 36px;
+            font-weight: 900;
+            color: #ff4757;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            position: relative;
+            text-shadow: 0 0 20px rgba(255, 71, 87, 0.8);
+            animation: glitch 1s infinite;
+        }
+
+        @keyframes glitch {
+            0%, 90%, 100% { transform: translate(0); }
+            92% { transform: translate(-2px, 1px); }
+            94% { transform: translate(2px, -1px); }
+            96% { transform: translate(-1px, 2px); }
+            98% { transform: translate(1px, -2px); }
+        }
+
+        .gameover-subtitle {
+            font-family: 'Exo 2', sans-serif;
+            font-size: 12px;
+            color: #666;
+            letter-spacing: 6px;
+            margin-top: 8px;
+            text-transform: uppercase;
+        }
+
+        .final-score-container {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px 40px;
+            background: rgba(255, 71, 87, 0.1);
+            border: 2px solid rgba(255, 71, 87, 0.3);
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .final-score-container::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255, 71, 87, 0.1), transparent);
+            animation: scoreSweep 3s linear infinite;
+        }
+
+        @keyframes scoreSweep {
+            0% { transform: translateX(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) rotate(45deg); }
+        }
+
+        .score-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            color: #888;
+            letter-spacing: 4px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+
+        .final-score-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 52px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.8), 0 0 60px rgba(255, 215, 0, 0.4);
+            animation: scorePulse 1.5s ease-in-out infinite;
+            position: relative;
+        }
+
+        @keyframes scorePulse {
+            0%, 100% { 
+                transform: scale(1); 
+                text-shadow: 0 0 30px rgba(255, 215, 0, 0.8), 0 0 60px rgba(255, 215, 0, 0.4);
+            }
+            50% { 
+                transform: scale(1.05); 
+                text-shadow: 0 0 50px rgba(255, 215, 0, 1), 0 0 100px rgba(255, 215, 0, 0.6), 0 0 150px rgba(255, 71, 87, 0.3);
+            }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            width: 100%;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 15px 10px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(0, 210, 211, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .stat-card-icon {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .stat-card-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            font-weight: 900;
+            color: #00d2d3;
+            text-shadow: 0 0 10px rgba(0, 210, 211, 0.5);
+        }
+
+        .stat-card-label {
+            font-family: 'Exo 2', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: #666;
+            letter-spacing: 2px;
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+
+        .gameover-perks-container {
+            width: 100%;
+            max-width: 350px;
+            margin: 15px auto;
+            padding: 15px;
+            background: rgba(20, 20, 40, 0.8);
+            border: 1px solid rgba(0, 210, 211, 0.3);
+            border-radius: 10px;
+        }
+        
+        .gameover-perks-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            color: #00d2d3;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .gameover-perks-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+        
+        .gameover-perk-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            font-family: 'Exo 2', sans-serif;
+            font-size: 12px;
+        }
+        
+        .gameover-perk-item.common { border-left: 3px solid #00E676; color: #00E676; }
+        .gameover-perk-item.rare { border-left: 3px solid #3B8BFF; color: #3B8BFF; }
+        .gameover-perk-item.epic { border-left: 3px solid #9B59B6; color: #9B59B6; }
+        .gameover-perk-item.legendary { border-left: 3px solid #FFD700; color: #FFD700; }
+        .gameover-perk-item.mythic { border-left: 3px solid #FF3B3B; color: #FF3B3B; }
+
+        /* Insane mode pulsating bar */
+        #diffBarWrap.insane-mode {
+            height: 35px;
+            border-top: 2px solid #ff4757;
+            animation: insaneBarPulse 0.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes insaneBarPulse {
+            0% { 
+                box-shadow: 0 0 10px #ff4757;
+                background: rgba(255, 71, 87, 0.2);
+            }
+            100% { 
+                box-shadow: 0 0 30px #ff4757, 0 0 60px #ff4757, inset 0 0 30px rgba(255, 71, 87, 0.3);
+                background: rgba(255, 71, 87, 0.4);
+            }
+        }
+
+        #diffBarWrap.insane-mode #diffText {
+            animation: insaneTextPulse 0.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes insaneTextPulse {
+            0% { 
+                color: #fff;
+                text-shadow: 0 0 4px #000;
+            }
+            100% { 
+                color: #ff4757;
+                text-shadow: 0 0 10px #ff4757, 0 0 20px #ff4757;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="phone-wrapper">
+    <div id="gameContainer">
+        <div id="hud">
+            <div class="hud-row">
+                <div class="hud-group">
+                    <div class="stat-box">
+                        <span class="stat-label">Score</span>
+                        <span class="stat-value" id="scoreVal">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Lives</span>
+                        <span class="stat-value" id="livesVal">10</span>
+                    </div>
+                </div>
+                
+                <div class="timer-box">
+                    <span class="stat-label" style="opacity:0.8">SURVIVED</span><br>
+                    <span class="stat-value" id="timeVal">00:00</span>
+                </div>
+                
+                <div class="hud-group">
+                    <div class="neon-xp-display">
+                        <span class="neon-letter" data-letter="N">N</span>
+                        <span class="neon-letter" data-letter="E">E</span>
+                        <span class="neon-letter" data-letter="O">O</span>
+                        <span class="neon-letter" data-letter="N">N</span>
+                        <span class="neon-level" id="neonLevel">1</span>
+                    </div>
+                    <button class="btn-icon" id="pauseBtn">||</button>
+                </div>
+            </div>
+
+            <div id="diffBarWrap">
+                <div id="diffBarFill"></div>
+                <div id="diffText">WARM UP</div>
+            </div>
+        </div>
+
+        <div id="multiplierDisplay">x1.0</div>
+        <div id="pressureWarning">CRITICAL MASS IMMINENT</div>
+        
+        <div id="bonusOverlay">
+            <canvas id="bonusIconCanvas" width="120" height="120"></canvas>
+            <div id="bonusDesc">BOOM!</div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- Main Menu Screen -->
+        <div id="startScreen" class="overlay active">
+            <div class="main-menu">
+                <h1 class="game-title">NEON<br>NEXUS</h1>
+                
+                <!-- Player Profile Section - Clickable to change name -->
+                <div class="profile-section" id="profileSection">
+                    <div class="profile-logo" id="profileLogo">⭐</div>
+                    <div class="profile-info">
+                        <div class="profile-name" id="profileName">PLAYER</div>
+                        <div class="profile-name-hint">tap to change name</div>
+                        <div class="profile-level">Level <span id="profileLevel">1</span></div>
+                        <div class="profile-xp-bar">
+                            <div class="profile-xp-fill" id="profileXPFill"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Main Menu Buttons -->
+                <div class="menu-buttons">
+                    <button class="primary-btn menu-btn" id="startBtn">▶ PLAY</button>
+                    <button class="menu-btn secondary-btn" id="leaderboardBtn">LEADERBOARD</button>
+                    <button class="menu-btn secondary-btn" id="customizeBtn">CUSTOMIZE</button>
+                    <button class="menu-btn secondary-btn" id="howToPlayBtn">HOW TO PLAY</button>
+                </div>
+                
+                <div class="legend">
+                    <div class="legend-dot" style="background:#FFD700; color:#FFD700"></div>
+                    <div class="legend-dot" style="background:#FF3B3B; color:#FF3B3B"></div>
+                    <div class="legend-dot" style="background:#3B8BFF; color:#3B8BFF"></div>
+                    <div class="legend-dot" style="background:#00E676; color:#00E676"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- How To Play Screen (with Wiki) -->
+        <div id="howToPlayScreen" class="overlay">
+            <div class="wiki-full-container">
+                <h1 class="wiki-main-title">📖 HOW TO PLAY</h1>
+                
+                <div class="wiki-scroll-area">
+                    <div class="wiki-section">
+                        <h2>⚡ BASICS</h2>
+                        <p><strong>Connect:</strong> Draw a path connecting 3+ orbs of the same color.</p>
+                        <p><strong>Close Loop:</strong> Return to the FIRST orb to complete the chain and pop them.</p>
+                        <p><strong>Survive:</strong> Don't let orbs grow too large - they'll cost you lives!</p>
+                        <p><strong>Level Up:</strong> Earn XP by completing chains to unlock powerful perks.</p>
+                    </div>
+                    
+                    <div class="wiki-section">
+                        <h2>🎯 SURVIVAL PROTOCOLS</h2>
+                        <p><strong>Escalation:</strong> Difficulty increases over 4 minutes to INSANE mode.</p>
+                        <p><strong>Survival Mode:</strong> After 10 mins, exponential scaling begins!</p>
+                        <p><strong>Recovery:</strong> Complete 3 chains to gain +1 Life.</p>
+                        <p><strong>Rainbow Orbs:</strong> Rare orbs that join ANY chain for bonus perks!</p>
+                    </div>
+                    
+                    <div class="wiki-section">
+                        <h2>💎 POWER-UPS</h2>
+                        <ul class="wiki-list">
+                            <li><span class="bonus-name" style="color:#ff00ff">COLOR WIPE</span> Eradicates one color.</li>
+                            <li><span class="bonus-name" style="color:#ff3333">BOOM</span> Clears entire board.</li>
+                            <li><span class="bonus-name" style="color:#ff4757">+3 LIVES</span> Restores 3 lives.</li>
+                            <li><span class="bonus-name" style="color:#3B8BFF">SHIELD</span> Invulnerability (3s).</li>
+                            <li><span class="bonus-name" style="color:#a4b0be">SHRINK</span> Compresses all orbs 50%.</li>
+                            <li><span class="bonus-name" style="color:#00E676">FORTIFY</span> Orbs take longer to pop.</li>
+                            <li><span class="bonus-name" style="color:#00d2d3">LASER LINK</span> Chain cuts through orbs.</li>
+                            <li><span class="bonus-name" style="color:#9B59B6">AUTO-BOT</span> AI completes chains.</li>
+                            <li><span class="bonus-name" style="color:#FFD700">2X POWER</span> Double multiplier!</li>
+                            <li><span class="bonus-name" style="color:#FF9F43">UNIFY</span> One color briefly.</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="wiki-section">
+                        <h2>🌟 PERKS</h2>
+                        <p>Level up to choose from 14 unique perks across 5 rarities!</p>
+                        <p><span style="color:#00E676">Common</span> → <span style="color:#3B8BFF">Rare</span> → <span style="color:#9B59B6">Epic</span> → <span style="color:#FFD700">Legendary</span> → <span style="color:#FF3B3B">Mythic</span></p>
+                        <p>Stack the same perk multiple times for stronger effects!</p>
+                    </div>
+                </div>
+                
+                <button class="primary-btn wiki-close-btn" id="closeHowToPlayBtn">GOT IT!</button>
+            </div>
+        </div>
+        
+        <!-- Customize Screen -->
+        <div id="customizeScreen" class="overlay">
+            <div class="customize-container">
+                <h2 class="customize-title">🎨 CUSTOMIZE</h2>
+                
+                <div class="customize-section">
+                    <h3>Player Name</h3>
+                    <input type="text" id="customizeNameInput" class="customize-name-input" maxlength="12" placeholder="ENTER NAME">
+                </div>
+                
+                <div class="customize-section">
+                    <h3>Select Logo</h3>
+                    <div class="customize-grid" id="logoGrid"></div>
+                </div>
+                
+                <div class="customize-section">
+                    <h3>Select Border</h3>
+                    <div class="customize-grid" id="borderGrid"></div>
+                </div>
+                
+                <div class="customize-section">
+                    <h3>Select Name Color</h3>
+                    <div class="customize-grid" id="fontColorGrid"></div>
+                </div>
+                
+                <button class="primary-btn" id="closeCustomizeBtn">SAVE</button>
+            </div>
+        </div>
+
+        <!-- Pause Menu -->
+        <div id="pauseMenu" class="overlay">
+            <h1>PAUSED</h1>
+            
+            <!-- Active Perks Display -->
+            <div class="pause-perks" id="pausePerks">
+                <div class="pause-perks-title">Active Perks</div>
+                <div class="pause-perks-grid" id="pausePerksGrid"></div>
+            </div>
+            
+            <button class="primary-btn pause-menu-btn" id="resumeBtn">RESUME</button>
+            <button class="primary-btn pause-menu-btn wiki-btn" id="wikiBtn">WIKI DATABASE</button>
+            <button class="primary-btn pause-menu-btn abort-btn" id="quitBtn">ABORT MISSION</button>
+        </div>
+
+        <!-- Wiki Screen -->
+        <div id="wikiScreen" class="overlay">
+            <h1 style="color:#00d2d3; font-family:'Orbitron'">DATABASE</h1>
+            <div class="wiki-container">
+                <div class="wiki-section">
+                    <h2>SURVIVAL PROTOCOLS</h2>
+                    <p><strong>Escalation:</strong> Reaching max difficulty takes 4 minutes. Difficulty keeps scaling infinitely.</p>
+                    <p><strong>Insane Mode:</strong> After 4 mins, spawn rates increase 5x and Multiplier grows every 15s.</p>
+                    <p><strong>Growth:</strong> Orbs never stop growing. Clearing them is the only way.</p>
+                    <p><strong>Loop Closure:</strong> Draw a path back to the FIRST orb in your chain to instantly clear it.</p>
+                    <p><strong>Recovery:</strong> Complete 3 chains to gain +1 Life.</p>
+                </div>
+
+                <div class="wiki-section">
+                    <h2>SCORING</h2>
+                    <p>Multiplier increases with difficulty level.<br>
+                    <strong>INSANE:</strong> +0.5x Multiplier every 15 seconds.</p>
+                </div>
+
+                <div class="wiki-section">
+                    <h2>POWER-UPS</h2>
+                    <ul class="wiki-list">
+                        <li><span class="bonus-name" style="color:#ff00ff">COLOR WIPE</span> Eradicates one color frequency.</li>
+                        <li><span class="bonus-name" style="color:#ff3333">BOOM</span> Total grid clearance.</li>
+                        <li><span class="bonus-name" style="color:#ff4757">+3 LIVES</span> System integrity restoration (+3 Lives).</li>
+                        <li><span class="bonus-name" style="color:#3B8BFF">SHIELDED</span> Invulnerability for 6 seconds.</li>
+                        <li><span class="bonus-name" style="color:#a4b0be">MINI MODE</span> Compresses all matter by 50%.</li>
+                        <li><span class="bonus-name" style="color:#a4b0be">LONG REACH</span> Extends connection range.</li>
+                        <li><span class="bonus-name" style="color:#a4b0be">AUTO BOT</span> AI takes control for 3s.</li>
+                        <li><span class="bonus-name" style="color:#a4b0be">GHOSTING</span> Disables collision physics.</li>
+                        <li><span class="bonus-name" style="color:#a4b0be">LASER LINK</span> Beam cuts through obstacles.</li>
+                        <li><span class="bonus-name" style="color:#FFD700">2X POWER</span> Doubles Multiplier for 10s.</li>
+                        <li><span class="bonus-name" style="color:#00FFFF">UNIFY</span> Converts all orbs to one color. New spawns match for 1s.</li>
+                    </ul>
+                </div>
+            </div>
+            <button class="primary-btn" id="closeWikiBtn">CLOSE</button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameOverScreen" class="overlay">
+            <div class="gameover-container">
+                <div class="gameover-header">
+                    <div class="glitch-text" data-text="SYSTEM FAILURE">SYSTEM FAILURE</div>
+                    <div class="gameover-subtitle">CONNECTION TERMINATED</div>
+                </div>
+                
+                <div class="final-score-container">
+                    <div class="score-label">FINAL SCORE</div>
+                    <div class="final-score-value" id="finalScoreDisplay">0</div>
+                </div>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-card-icon">⏱️</div>
+                        <div class="stat-card-value" id="finalTimeDisplay">00:00</div>
+                        <div class="stat-card-label">SURVIVED</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-icon">🔗</div>
+                        <div class="stat-card-value" id="finalChainsDisplay">0</div>
+                        <div class="stat-card-label">CHAINS</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-icon">⚡</div>
+                        <div class="stat-card-value" id="finalLongestDisplay">0</div>
+                        <div class="stat-card-label">LONGEST</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-icon">🎁</div>
+                        <div class="stat-card-value" id="finalBonusesDisplay">0</div>
+                        <div class="stat-card-label">BONUSES</div>
+                    </div>
+                </div>
+                
+                <div id="xpGainDisplay" style="margin: 15px 0; font-family: 'Exo 2'; color: #00d2d3;"></div>
+                
+                <div id="gameOverPerks" class="gameover-perks-container"></div>
+                
+                <button class="primary-btn" id="restartBtn">REBOOT SYSTEM</button>
+            </div>
+        </div>
+        
+        <!-- Perk Selection Screen -->
+        <div id="perkScreen" class="overlay">
+            <div class="perk-container">
+                <div class="perk-header">
+                    <div class="perk-title">LEVEL UP!</div>
+                    <div class="perk-level">Level <span id="perkLevelDisplay">1</span></div>
+                </div>
+                <div class="perk-subtitle">Choose your enhancement</div>
+                <div class="perk-choices" id="perkChoices"></div>
+                <div class="perk-actions">
+                    <button class="perk-btn reroll-btn" id="rerollBtn">🎲 REROLL (<span id="rerollCount">3</span>)</button>
+                    <button class="perk-btn skip-btn" id="skipPerkBtn">SKIP</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Settings Screen -->
+        <div id="settingsScreen" class="overlay">
+            <div class="settings-container">
+                <h2 class="settings-title">⚙️ AUDIO</h2>
+                
+                <div class="settings-section">
+                    <label class="settings-label">SFX Volume</label>
+                    <input type="range" id="sfxSlider" min="0" max="100" value="70" class="settings-slider">
+                    <span id="sfxValue">70%</span>
+                </div>
+                
+                <div class="settings-section">
+                    <label class="settings-label">Music Volume</label>
+                    <input type="range" id="musicSlider" min="0" max="100" value="50" class="settings-slider">
+                    <span id="musicValue">50%</span>
+                </div>
+                
+                <button class="primary-btn" id="closeSettingsBtn">SAVE & CLOSE</button>
+            </div>
+        </div>
+        
+        <!-- Leaderboard Screen -->
+        <div id="leaderboardScreen" class="overlay">
+            <div class="leaderboard-container">
+                <h2 class="leaderboard-title">🏆 HIGH SCORES 🏆</h2>
+                
+                <div class="leaderboard-section">
+                    <h3>LOCAL TOP 5</h3>
+                    <div id="localLeaderboard" class="leaderboard-list"></div>
+                </div>
+                
+                <div class="leaderboard-section">
+                    <h3>GLOBAL #1</h3>
+                    <div id="globalLeaderboard" class="leaderboard-list">
+                        <div class="leaderboard-entry global-disabled">
+                            <span>🌐 Coming Soon (Beta)</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="player-stats">
+                    <div>Player Level: <span id="lbProfileLevel">1</span></div>
+                    <div>Total Runs: <span id="totalRunsDisplay">0</span></div>
+                </div>
+                
+                <button class="primary-btn" id="closeLeaderboardBtn">CLOSE</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Perk Selection Styles - 50% bigger */
+.perk-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px;
+    max-width: 100%;
+}
+
+.perk-header {
+    text-align: center;
+    margin-bottom: 15px;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.perk-header.animate-in {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.perk-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 54px;
+    font-weight: 900;
+    color: #FFD700;
+    text-shadow: 0 0 30px rgba(255, 215, 0, 0.8), 0 0 60px rgba(255, 215, 0, 0.5);
+    animation: levelUpPulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes levelUpPulse {
+    from { 
+        transform: scale(1);
+        text-shadow: 0 0 30px rgba(255, 215, 0, 0.8), 0 0 60px rgba(255, 215, 0, 0.5);
+    }
+    to { 
+        transform: scale(1.05);
+        text-shadow: 0 0 45px rgba(255, 215, 0, 1), 0 0 90px rgba(255, 215, 0, 0.8), 0 0 120px rgba(255, 215, 0, 0.4);
+    }
+}
+
+.perk-level {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 21px;
+    color: #888;
+    margin-top: 8px;
+}
+
+.perk-subtitle {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 18px;
+    color: #666;
+    margin-bottom: 30px;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: all 0.6s ease;
+}
+
+.perk-subtitle.animate-in {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.perk-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 380px;
+}
+
+.perk-card {
+    background: rgba(20, 20, 40, 0.95);
+    border: 3px solid;
+    border-radius: 18px;
+    padding: 22px;
+    cursor: pointer;
+    transition: all 0.4s ease;
+    opacity: 0;
+    transform: translateX(-50px);
+}
+
+.perk-card.animate-in {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.perk-card:hover {
+    transform: scale(1.02) translateX(5px);
+    box-shadow: 0 0 30px currentColor;
+}
+
+.perk-card.common { border-color: #00E676; }
+.perk-card.rare { border-color: #3B8BFF; }
+.perk-card.epic { border-color: #9B59B6; }
+.perk-card.legendary { border-color: #FFD700; }
+.perk-card.mythic { border-color: #FF3B3B; animation: mythicGlow 1s infinite alternate; }
+
+@keyframes mythicGlow {
+    from { box-shadow: 0 0 15px #FF3B3B; }
+    to { box-shadow: 0 0 45px #FF3B3B, 0 0 75px #FF3B3B; }
+}
+
+.perk-card-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 21px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.perk-card-desc {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 16px;
+    color: #aaa;
+}
+
+.perk-card-rarity {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    margin-top: 12px;
+}
+
+.perk-actions {
+    display: flex;
+    gap: 15px;
+    margin-top: 30px;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.5s ease;
+}
+
+.perk-actions.animate-in {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.perk-btn {
+    padding: 15px 30px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.reroll-btn {
+    background: linear-gradient(90deg, #3B8BFF, #9B59B6);
+    color: #fff;
+}
+
+.reroll-btn:disabled {
+    background: #333;
+    color: #666;
+    cursor: not-allowed;
+}
+
+.skip-btn {
+    background: #333;
+    color: #888;
+}
+
+.skip-btn:hover {
+    background: #444;
+    color: #fff;
+}
+
+/* Settings Styles */
+.settings-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px;
+    max-width: 300px;
+}
+
+.settings-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 24px;
+    color: #00d2d3;
+    margin-bottom: 30px;
+}
+
+.settings-section {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+.settings-label {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 12px;
+    color: #888;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.settings-slider {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 8px;
+    background: #333;
+    border-radius: 4px;
+    outline: none;
+}
+
+.settings-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    background: #00d2d3;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.settings-input {
+    width: 100%;
+    padding: 10px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    background: #1a1a2e;
+    border: 2px solid #333;
+    border-radius: 8px;
+    color: #fff;
+    text-transform: uppercase;
+}
+
+/* Leaderboard Styles */
+.leaderboard-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    max-width: 320px;
+}
+
+.leaderboard-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 20px;
+    color: #FFD700;
+    margin-bottom: 20px;
+}
+
+.leaderboard-section {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+.leaderboard-section h3 {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.leaderboard-list {
+    background: rgba(20, 20, 40, 0.8);
+    border-radius: 10px;
+    padding: 10px;
+}
+
+.leaderboard-entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 14px;
+}
+
+.leaderboard-entry:last-child {
+    border-bottom: none;
+}
+
+.lb-entry-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1a1a2e, #2a2a4e);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.lb-entry-name {
+    flex: 1;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.lb-entry-score {
+    color: #00d2d3;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    text-shadow: 0 0 10px rgba(0, 210, 211, 0.5);
+}
+
+.global-disabled {
+    justify-content: center;
+    color: #666;
+    font-style: italic;
+}
+
+.player-stats {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 12px;
+    color: #888;
+    text-align: center;
+    margin: 15px 0;
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+}
+
+/* NEON XP Display in HUD */
+.neon-xp-display {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+}
+
+.neon-letter {
+    font-size: 18px;
+    color: #00d2d3;
+    opacity: 0.3;
+    transition: all 0.3s ease;
+    text-shadow: none;
+}
+
+.neon-letter.filling {
+    text-shadow: 0 0 5px rgba(0, 210, 211, 0.5);
+}
+
+.neon-letter.filled {
+    opacity: 1;
+    text-shadow: 0 0 10px #00d2d3, 0 0 20px #00d2d3, 0 0 30px #00E676;
+    animation: neonPulse 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes neonPulse {
+    from { text-shadow: 0 0 10px #00d2d3, 0 0 20px #00d2d3; }
+    to { text-shadow: 0 0 15px #00d2d3, 0 0 30px #00d2d3, 0 0 40px #00E676; }
+}
+
+.neon-level {
+    font-size: 12px;
+    color: #FFD700;
+    margin-left: 5px;
+    opacity: 0.9;
+}
+
+/* Main Menu Styles - 50% bigger */
+.main-menu {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px;
+    max-width: 450px;
+}
+
+.profile-section {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    background: rgba(20, 20, 40, 0.8);
+    padding: 20px 25px;
+    border-radius: 20px;
+    border: 3px solid rgba(0, 210, 211, 0.3);
+    margin-bottom: 25px;
+    width: 100%;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.profile-section:hover {
+    border-color: rgba(0, 210, 211, 0.6);
+    box-shadow: 0 0 20px rgba(0, 210, 211, 0.2);
+}
+
+.profile-logo {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1a1a2e, #2a2a4e);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    border: 4px solid #00d2d3;
+}
+
+.profile-info {
+    flex: 1;
+}
+
+.profile-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 24px;
+    font-weight: bold;
+    color: #fff;
+    margin-bottom: 6px;
+}
+
+.profile-name-hint {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 11px;
+    color: #666;
+    margin-top: 2px;
+}
+
+.profile-level {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 18px;
+    color: #00d2d3;
+    margin-bottom: 8px;
+}
+
+.profile-xp-bar {
+    width: 100%;
+    height: 12px;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.profile-xp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00d2d3, #00E676);
+    border-radius: 6px;
+    transition: width 0.3s ease;
+}
+
+.menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    margin-bottom: 30px;
+    align-items: center;
+}
+
+.menu-btn {
+    width: 100%;
+    padding: 18px 30px;
+    font-size: 18px;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px currentColor;
+    margin: 0;  /* Override primary-btn margin */
+    box-sizing: border-box;
+}
+
+.secondary-btn {
+    background: linear-gradient(90deg, rgba(25,25,45,0.95), rgba(35,35,55,0.95));
+    border: 2px solid rgba(0, 210, 211, 0.4);
+    box-shadow: inset 0 0 20px rgba(0, 210, 211, 0.1);
+    color: #00d2d3;
+}
+
+.secondary-btn:hover {
+    border-color: #00d2d3;
+    box-shadow: 0 0 20px rgba(0, 210, 211, 0.4), inset 0 0 30px rgba(0, 210, 211, 0.2);
+    transform: scale(1.02);
+}
+
+/* Customize Screen Styles */
+.customize-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    max-width: 320px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+.customize-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    color: #00d2d3;
+    margin-bottom: 20px;
+}
+
+.customize-section {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+.customize-section h3 {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.customize-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.customize-item {
+    width: 100%;
+    aspect-ratio: 1;
+    background: rgba(20, 20, 40, 0.8);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.customize-item:hover {
+    border-color: #00d2d3;
+    transform: scale(1.05);
+}
+
+.customize-item.selected {
+    border-color: #FFD700;
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+}
+
+.customize-item.locked {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.customize-item.locked::after {
+    content: '🔒';
+    position: absolute;
+    font-size: 12px;
+    bottom: 2px;
+    right: 2px;
+}
+
+.customize-item .unlock-level {
+    position: absolute;
+    bottom: -18px;
+    font-size: 9px;
+    color: #666;
+}
+
+.customize-name-input {
+    width: 100%;
+    padding: 15px 20px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    font-weight: bold;
+    text-align: center;
+    text-transform: uppercase;
+    background: rgba(20, 20, 40, 0.8);
+    border: 2px solid rgba(0, 210, 211, 0.5);
+    border-radius: 12px;
+    color: #fff;
+    outline: none;
+    transition: all 0.3s ease;
+}
+
+.customize-name-input:focus {
+    border-color: #00d2d3;
+    box-shadow: 0 0 20px rgba(0, 210, 211, 0.3);
+}
+
+.customize-name-input::placeholder {
+    color: #555;
+}
+
+/* Wiki Full Container (How To Play) */
+.wiki-full-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    max-width: 420px;
+    max-height: 90vh;
+}
+
+.wiki-main-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 32px;
+    font-weight: 900;
+    color: #00d2d3;
+    margin-bottom: 20px;
+    text-shadow: 0 0 20px rgba(0, 210, 211, 0.5);
+}
+
+.wiki-scroll-area {
+    flex: 1;
+    overflow-y: auto;
+    width: 100%;
+    padding-right: 10px;
+    max-height: 60vh;
+}
+
+.wiki-scroll-area::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wiki-scroll-area::-webkit-scrollbar-track {
+    background: rgba(0,0,0,0.3);
+    border-radius: 3px;
+}
+
+.wiki-scroll-area::-webkit-scrollbar-thumb {
+    background: #00d2d3;
+    border-radius: 3px;
+}
+
+.wiki-section {
+    background: rgba(20, 20, 40, 0.8);
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 15px;
+    border: 1px solid rgba(0, 210, 211, 0.2);
+}
+
+.wiki-section h2 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    color: #FFD700;
+    margin-bottom: 10px;
+}
+
+.wiki-section p {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 14px;
+    color: #ccc;
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+
+.wiki-section .wiki-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.wiki-section .wiki-list li {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 13px;
+    color: #aaa;
+    margin-bottom: 6px;
+    padding-left: 5px;
+}
+
+.wiki-section .bonus-name {
+    font-weight: bold;
+    margin-right: 5px;
+}
+
+.wiki-close-btn {
+    margin-top: 15px;
+    font-size: 18px;
+    padding: 15px 40px;
+}
+
+/* Pause Perks Display - Bigger */
+.pause-perks {
+    width: 340px;
+    margin-bottom: 25px;
+    background: rgba(20, 20, 40, 0.9);
+    border-radius: 15px;
+    padding: 20px;
+    border: 2px solid rgba(0, 210, 211, 0.3);
+}
+
+.pause-perks-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    color: #00d2d3;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 15px;
+    text-align: center;
+}
+
+.pause-perks-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.pause-perk-item {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    border: 3px solid;
+}
+
+.pause-perk-stack {
+    position: absolute;
+    bottom: -5px;
+    right: -5px;
+    background: #fff;
+    color: #000;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: 'Orbitron', sans-serif;
+}
+
+/* Pause Menu Buttons */
+.pause-menu-btn {
+    width: 280px;
+    padding: 18px 30px;
+    font-size: 16px;
+    margin: 8px 0;
+}
+
+.wiki-btn {
+    background: linear-gradient(90deg, #3498db, #8e44ad) !important;
+    box-shadow: 0 0 20px rgba(52, 152, 219, 0.4) !important;
+}
+
+.wiki-btn:hover {
+    box-shadow: 0 0 30px rgba(52, 152, 219, 0.6) !important;
+}
+
+/* Abort Mission Button */
+.abort-btn {
+    background: linear-gradient(90deg, rgba(255, 59, 59, 0.3), rgba(255, 100, 50, 0.3)) !important;
+    border: 2px solid #ff4757 !important;
+    color: #ff4757 !important;
+    box-shadow: 0 0 15px rgba(255, 71, 87, 0.3) !important;
+}
+
+.abort-btn:hover {
+    background: linear-gradient(90deg, rgba(255, 59, 59, 0.5), rgba(255, 100, 50, 0.5)) !important;
+    box-shadow: 0 0 25px rgba(255, 71, 87, 0.5) !important;
+}
+
+.pause-perks-empty {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 12px;
+    color: #555;
+    text-align: center;
+    padding: 10px;
+}
+</style>
+
+<script>
+// ============================================================
+// NEON NEXUS - Game Engine
+// ============================================================
+
+(function() {
+    'use strict';
+
+    // ============================================================
+    // DOM ELEMENTS
+    // ============================================================
+    
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const phoneWrapper = document.getElementById('phone-wrapper');
+    const pressureWarn = document.getElementById('pressureWarning');
+    const hud = document.getElementById('hud');
+
+    const bonusOverlay = document.getElementById('bonusOverlay');
+    const bonusDesc = document.getElementById('bonusDesc');
+    const bonusCanvas = document.getElementById('bonusIconCanvas');
+    const bonusCtx = bonusCanvas.getContext('2d');
+
+    const diffBarWrap = document.getElementById('diffBarWrap');
+    const diffBarFill = document.getElementById('diffBarFill');
+    const diffText = document.getElementById('diffText');
+    const timeVal = document.getElementById('timeVal');
+    const multiplierDisplay = document.getElementById('multiplierDisplay');
+
+    const ui = {
+        score: document.getElementById('scoreVal'),
+        lives: document.getElementById('livesVal'),
+        chain: document.getElementById('chainVal'),
+        overlays: document.querySelectorAll('.overlay')
+    };
+
+    // ============================================================
+    // CONSTANTS
+    // ============================================================
+    
+    const COLORS = [
+        { name: 'gold',  hex: '#FFD700', glow: 'rgba(255, 215, 0, 0.6)' },
+        { name: 'red',   hex: '#FF3B3B', glow: 'rgba(255, 59, 59, 0.6)' },
+        { name: 'blue',  hex: '#3B8BFF', glow: 'rgba(59, 139, 255, 0.6)' },
+        { name: 'green', hex: '#00E676', glow: 'rgba(0, 230, 118, 0.6)' }
+    ];
+
+    const BONUSES = [
+        { type: 'clearColor', text: 'COLOR WIPE', weight: 1.0 },
+        { type: 'clearAll',   text: 'BOOM',       weight: 0.25 },
+        { type: 'unify',      text: 'UNIFY',      weight: 0.5 },
+        { type: 'extraLife',  text: '+3 LIVES',   weight: 0.4 },
+        { type: 'shield',     text: 'SHIELDED',   weight: 0.2 },  // 80% reduction
+        { type: 'shrink',     text: 'MINI MODE',  weight: 1.0 },
+        { type: 'extender',   text: 'LONG REACH', weight: 1.0 },
+        { type: 'autoBot',    text: 'AUTO BOT',   weight: 0.8 },
+        { type: 'sturdy',     text: 'FORTIFY',    weight: 1.0 },  // Renamed from ghost
+        { type: 'laser',      text: 'LASER LINK', weight: 0.4 },  // 60% reduction
+        { type: 'doubleMult', text: '2X POWER',   weight: 1.0 }
+    ];
+
+    const DIFF_LEVELS = [
+        'WARM UP', 'EASY', 'NORMAL', 'HARD', 'SERIOUS',
+        'CRAZY', 'EXTREME', 'CHAOS', 'NIGHTMARE', 'GODLIKE', 'INSANE'
+    ];
+
+    const MAX_LIVES = 20;
+    const BONUS_DROP_CHANCE = 0.08;  // Base rate, can be improved with perks
+    const HUD_HEIGHT = 110;
+    const COLLISION_ITERATIONS = 6;
+    
+    // Perk rarities
+    const RARITIES = {
+        COMMON: { name: 'Common', color: '#00E676', weight: 60 },
+        RARE: { name: 'Rare', color: '#3B8BFF', weight: 30 },
+        EPIC: { name: 'Epic', color: '#9B59B6', weight: 8 },
+        LEGENDARY: { name: 'Legendary', color: '#FFD700', weight: 1.5 },
+        MYTHIC: { name: 'Mythic', color: '#FF3B3B', weight: 0.2 }
+    };
+    
+    // Perk definitions
+    const PERKS = [
+        { id: 'difficulty', name: 'Risk & Reward', baseDesc: 'Increase difficulty and points multiplier by {val}%', 
+          values: [5, 7, 9, 11, 15], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'luck', name: 'Fortune', baseDesc: 'Increase luck by {val}%',
+          values: [5, 8, 11, 14, 20], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'xp', name: 'Scholar', baseDesc: 'Increase experience gain by {val}%',
+          values: [5, 7, 9, 11, 15], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'bonusEfficacy', name: 'Amplifier', baseDesc: 'Increase bonus duration and effectiveness by {val}%',
+          values: [5, 10, 15, 20, 30], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'bonusSpawn', name: 'Treasure Hunter', baseDesc: 'Increase bonus spawn rate by {val}%',
+          values: [5, 10, 15, 20, 30], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'randomBonus', name: 'Lucky Strike', baseDesc: 'Activate random bonus every {val} chains',
+          values: [25, 21, 17, 13, 5], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'agent', name: 'The Agent', baseDesc: 'Agent pops a balloon every {val} seconds',
+          values: [6, 5, 4, 3, 2], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'waveAgent', name: 'Pulse Agent', baseDesc: 'Wave agent pulses every {val} seconds',
+          values: [8, 7, 6, 5, 4], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'agentSpeed', name: 'Agent Overdrive', baseDesc: 'Agents attack {val}s faster (min 0.2s)',
+          values: [0.3, 0.5, 0.8], rarities: ['EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'chainPop', name: 'Chain Reaction', baseDesc: 'Chains of 10+ pop {val} extra balloon(s)',
+          values: [1, 2, 3, 4, 6], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'sizeReduction', name: 'Minimizer', baseDesc: 'Chains of {val}+ shrink all orbs by 20%',
+          values: [13, 12, 11, 10, 8], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'meteorite', name: 'Meteor Shower', baseDesc: 'Meteors fall every {val} seconds',
+          values: [15, 13, 11, 9, 6], rarities: ['COMMON','RARE','EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'colorChain', name: 'Color Surge', baseDesc: 'Auto-connect {val} extra orb(s) on chain complete',
+          values: [1, 2, 3], rarities: ['EPIC','LEGENDARY','MYTHIC'] },
+        { id: 'autoBotPerk', name: 'Autonomous', baseDesc: 'Auto-bot activates every 30 seconds',
+          values: [30], rarities: ['LEGENDARY'] },
+        { id: 'laserPerk', name: 'Laser Storm', baseDesc: 'Chains of 12+ spawn crossing lasers',
+          values: [2], rarities: ['EPIC'] },
+        { id: 'lethalProtection', name: 'Second Chance', baseDesc: 'Survive lethal damage, heal +5 LP, clear board',
+          values: [1], rarities: ['LEGENDARY'] }
+    ];
+    
+    // Generate specific description for a perk based on rarity
+    function getPerkDescription(perk, rarity) {
+        const rarityIndex = perk.rarities.indexOf(rarity);
+        const value = perk.values[Math.min(rarityIndex, perk.values.length - 1)];
+        return perk.baseDesc.replace('{val}', value);
+    }
+    
+    // Unlockable rewards
+    const REWARDS = {
+        logos: [
+            { id: 'default', name: 'Default', level: 0 },
+            { id: 'star', name: 'Star', level: 5 },
+            { id: 'flame', name: 'Flame', level: 10 },
+            { id: 'lightning', name: 'Lightning', level: 20 },
+            { id: 'crown', name: 'Crown', level: 35 },
+            { id: 'diamond', name: 'Diamond', level: 50 },
+            { id: 'skull', name: 'Skull', level: 70 },
+            { id: 'phoenix', name: 'Phoenix', level: 90 },
+            { id: 'nexus', name: 'Nexus', level: 100 }
+        ],
+        borders: [
+            { id: 'none', name: 'None', level: 0, color: 'transparent' },
+            { id: 'silver', name: 'Silver', level: 3, color: '#C0C0C0' },
+            { id: 'gold', name: 'Gold', level: 15, color: '#FFD700' },
+            { id: 'emerald', name: 'Emerald', level: 30, color: '#00E676' },
+            { id: 'sapphire', name: 'Sapphire', level: 45, color: '#3B8BFF' },
+            { id: 'amethyst', name: 'Amethyst', level: 60, color: '#9B59B6' },
+            { id: 'ruby', name: 'Ruby', level: 80, color: '#FF3B3B' },
+            { id: 'rainbow', name: 'Rainbow', level: 100, color: 'rainbow' }
+        ],
+        fontColors: [
+            { id: 'white', name: 'White', level: 0, color: '#FFFFFF' },
+            { id: 'cyan', name: 'Cyan', level: 8, color: '#00d2d3' },
+            { id: 'lime', name: 'Lime', level: 18, color: '#00E676' },
+            { id: 'orange', name: 'Orange', level: 28, color: '#FF9F43' },
+            { id: 'pink', name: 'Pink', level: 40, color: '#FF6B9D' },
+            { id: 'gold', name: 'Gold', level: 55, color: '#FFD700' },
+            { id: 'crimson', name: 'Crimson', level: 75, color: '#FF3B3B' },
+            { id: 'prismatic', name: 'Prismatic', level: 100, color: 'prismatic' }
+        ]
+    };
+
+    // ============================================================
+    // PLAYER DATA (Persisted to localStorage)
+    // ============================================================
+    
+    let playerData = {
+        name: 'PLAYER',
+        level: 1,
+        totalXP: 0,
+        selectedLogo: 'default',
+        selectedBorder: 'none',
+        selectedFontColor: 'white',
+        localHighScores: [],
+        totalRuns: 0,
+        settings: {
+            sfxVolume: 0.7,
+            musicVolume: 0.5
+        }
+    };
+    
+    // Load player data from localStorage
+    function loadPlayerData() {
+        try {
+            const saved = localStorage.getItem('neonNexusPlayer');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                playerData = { ...playerData, ...parsed };
+            }
+        } catch (e) {
+            console.log('Could not load player data');
+        }
+    }
+    
+    function savePlayerData() {
+        try {
+            localStorage.setItem('neonNexusPlayer', JSON.stringify(playerData));
+        } catch (e) {
+            console.log('Could not save player data');
+        }
+    }
+    
+    // Calculate XP needed for next level (linear scaling, ~300 runs for level 100)
+    function getXPForLevel(level) {
+        // Account level XP - 10x the original amount
+        return Math.floor(1000 + (level - 1) * 500);
+    }
+    
+    function addPlayerXP(amount) {
+        playerData.totalXP += amount;
+        while (playerData.level < 100 && playerData.totalXP >= getXPForLevel(playerData.level)) {
+            playerData.totalXP -= getXPForLevel(playerData.level);
+            playerData.level++;
+        }
+        savePlayerData();
+    }
+
+    // ============================================================
+    // GAME STATE
+    // ============================================================
+    
+    let state = {
+        screen: 'start',
+        score: 0,
+        lives: 10,
+        circles: [],
+        animations: [],
+        hudAnimations: [],
+        chain: [],
+        chainColorIdx: null,
+        chainBaseNote: 0,
+        isDrawing: false,
+        pointerPos: { x: 0, y: 0 },
+        pathPoints: [],
+        effects: {
+            shield: false,
+            extender: false,
+            autoBot: false,
+            sturdy: false,  // Renamed from ghost - increases pop threshold
+            laser: false,
+            doubleMult: false,
+            unifyColor: null
+        },
+        autoBotTimer: 0,
+        particles: [],
+        lastSpawn: 0,
+        lastBalanceSpawn: 0,  // Separate timer for color balance spawns
+        gameTime: 0,
+        streak: 0,
+        multiplier: 1,
+        chainsCompleted: 0,
+        longestChain: 0,
+        bonusesCollected: 0,
+        
+        // New XP/Perk systems
+        runXP: 0,
+        runLevel: 1,
+        luck: 0,  // Luck starts at 0, only increased by perks
+        rerolls: 3,
+        activePerks: [],  // Array of { perk, rarity, stacks }
+        perkSelectionActive: false,
+        perkChoices: [],
+        pendingPerkSelections: [],  // Array of { type: 'levelup' | 'rainbow' }
+        currentPerkType: 'levelup',  // Track current perk selection type
+        perkSelectionScheduled: false,
+        
+        // Agent system
+        agents: [],
+        agentTimer: 0,
+        
+        // Wave agent system
+        waveAgents: [],
+        waveAgentTimer: 0,
+        
+        // Meteorite system
+        meteorites: [],
+        meteoriteTimer: 0,
+        
+        // Auto-bot perk timer
+        autoBotPerkTimer: 0,
+        
+        // Lethal protection stacks
+        lethalProtectionStacks: 0,
+        
+        // Perk multipliers (calculated from active perks)
+        perkMods: {
+            difficulty: 1.0,
+            points: 1.0,
+            luck: 0,
+            xp: 1.0,
+            bonusEfficacy: 1.0,
+            bonusSpawn: 0,
+            randomBonusInterval: 0,
+            chainPopCount: 0,
+            sizeReductionThreshold: 0,
+            meteoriteInterval: 0,
+            colorChainBonus: 0,
+            autoBotInterval: 0,
+            laserOnChain: false,
+            agentInterval: 0,
+            waveAgentInterval: 0,
+            agentSpeedBoost: 0
+        },
+        
+        // Random bonus trigger
+        chainsSinceRandomBonus: 0
+    };
+
+    let config = {
+        spawnRate: 1800,
+        growthRate: 3.0,
+        startRadius: 20,
+        maxBalloonRadius: 80,  // Max balloon size, increases with difficulty
+        maxCircles: 30,
+        maxDifficultyTime: 240,
+        survivalMode: false
+    };
+
+    let lastTime = 0;
+    
+    // ============================================================
+    // SOUND SYSTEM
+    // ============================================================
+    
+    const sounds = {
+        chain: null,
+        pop: null,
+        bonus: null,
+        levelUp: null,
+        gameOver: null,
+        music: null
+    };
+    
+    // Simple audio context for generating sounds
+    let audioCtx = null;
+    
+    function initAudio() {
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+            console.log('Audio not available');
+        }
+    }
+    
+    function playSound(type, volume = 1.0) {
+        if (!audioCtx || playerData.settings.sfxVolume === 0) return;
+        
+        const vol = volume * playerData.settings.sfxVolume;
+        
+        // Musical scale frequencies (C major pentatonic across 2 octaves)
+        const SCALE_NOTES = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880, 1047, 1175];
+        
+        switch(type) {
+            case 'chain': {
+                // Musical scale tone that progresses with chain length
+                const osc = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const filter = audioCtx.createBiquadFilter();
+                
+                filter.type = 'lowpass';
+                filter.frequency.value = 2500;
+                
+                osc.connect(filter);
+                osc2.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                // Get note based on random starting note + chain position
+                const baseNote = state.chainBaseNote || 0;
+                const chainLen = (state.chain && state.chain.length) ? state.chain.length : 1;
+                const noteIndex = Math.max(0, Math.min(baseNote + chainLen - 1, SCALE_NOTES.length - 1));
+                const freq = SCALE_NOTES[noteIndex] || 330;
+                
+                // Guard against NaN/Infinity
+                if (!isFinite(freq) || freq <= 0) break;
+                
+                osc.frequency.value = freq;
+                osc2.frequency.value = freq * 1.003; // Slight detune for warmth
+                osc.type = 'triangle';
+                osc2.type = 'triangle';
+                
+                gain.gain.setValueAtTime(vol * 0.22, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+                
+                osc.start();
+                osc2.start();
+                osc.stop(audioCtx.currentTime + 0.25);
+                osc2.stop(audioCtx.currentTime + 0.25);
+                break;
+            }
+            case 'pop': {
+                // Soft thump with resonance
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const filter = audioCtx.createBiquadFilter();
+                
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(400, audioCtx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.15);
+                filter.Q.value = 5;
+                
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(60, audioCtx.currentTime + 0.12);
+                osc.type = 'sine';
+                
+                gain.gain.setValueAtTime(vol * 0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+                break;
+            }
+            case 'bonus': {
+                // Sparkly ascending arpeggio
+                const notes = [523, 659, 784, 1047];
+                notes.forEach((freq, i) => {
+                    setTimeout(() => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        
+                        osc.frequency.value = freq;
+                        osc.type = 'triangle';
+                        
+                        gain.gain.setValueAtTime(vol * 0.2, audioCtx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+                        
+                        osc.start();
+                        osc.stop(audioCtx.currentTime + 0.25);
+                    }, i * 50);
+                });
+                break;
+            }
+            case 'levelUp': {
+                // Epic rising chord progression
+                const chords = [
+                    [261, 329, 392],  // C major
+                    [329, 415, 494],  // E major  
+                    [392, 494, 587],  // G major
+                    [523, 659, 784]   // C major (octave up)
+                ];
+                
+                chords.forEach((chord, i) => {
+                    setTimeout(() => {
+                        chord.forEach((freq, j) => {
+                            const osc = audioCtx.createOscillator();
+                            const gain = audioCtx.createGain();
+                            const filter = audioCtx.createBiquadFilter();
+                            
+                            filter.type = 'lowpass';
+                            filter.frequency.value = 3000;
+                            
+                            osc.connect(filter);
+                            filter.connect(gain);
+                            gain.connect(audioCtx.destination);
+                            
+                            osc.frequency.value = freq;
+                            osc.type = 'triangle';
+                            
+                            const noteVol = vol * 0.15 * (1 + i * 0.1);
+                            gain.gain.setValueAtTime(noteVol, audioCtx.currentTime);
+                            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                            
+                            osc.start();
+                            osc.stop(audioCtx.currentTime + 0.4);
+                        });
+                    }, i * 120);
+                });
+                break;
+            }
+            case 'agentPop': {
+                // Agent pop sound - lower than normal but still audible
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.1);
+                osc.type = 'sine';
+                
+                gain.gain.setValueAtTime(vol * 0.18, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+                
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+                break;
+            }
+        }
+    }
+
+    // ============================================================
+    // UTILITY FUNCTIONS
+    // ============================================================
+    
+    function dist(p1, p2) {
+        return Math.sqrt((p2.x - p1.x) ** 2 + (p2.y - p1.y) ** 2);
+    }
+
+    function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+    }
+
+    function isValidNumber(n) {
+        return typeof n === 'number' && isFinite(n);
+    }
+
+    function safePosition(x, y) {
+        return {
+            x: isValidNumber(x) ? x : canvas.width / 2,
+            y: isValidNumber(y) ? y : canvas.height / 2
+        };
+    }
+
+    function distToSegment(p, v, w) {
+        const l2 = (w.x - v.x) ** 2 + (w.y - v.y) ** 2;
+        if (l2 === 0) return dist(p, v);
+        let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+        t = clamp(t, 0, 1);
+        const proj = { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) };
+        return dist(p, proj);
+    }
+
+    function getGamePos(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+    }
+
+    // ============================================================
+    // XP & LEVELING SYSTEM
+    // ============================================================
+    
+    function getXPForRunLevel(level) {
+        return Math.floor(50 + level * 30);
+    }
+    
+    function addRunXP(amount) {
+        const modifiedAmount = Math.floor(amount * state.perkMods.xp);
+        state.runXP += modifiedAmount;
+        
+        let levelsGained = 0;
+        while (state.runXP >= getXPForRunLevel(state.runLevel)) {
+            state.runXP -= getXPForRunLevel(state.runLevel);
+            state.runLevel++;
+            levelsGained++;
+        }
+        
+        // Update XP bar UI
+        updateXPBar();
+        
+        // Queue perk selections
+        if (levelsGained > 0) {
+            // Add to pending queue with 'levelup' type
+            for (let i = 0; i < levelsGained; i++) {
+                state.pendingPerkSelections.push({ type: 'levelup' });
+            }
+            
+            // Delay first perk selection to let chain animation complete
+            if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                state.perkSelectionScheduled = true;
+                setTimeout(() => {
+                    state.perkSelectionScheduled = false;
+                    processNextPerkSelection();
+                }, 1200);
+            }
+        }
+    }
+    
+    function processNextPerkSelection() {
+        // Double-check screen is active before showing perk selection
+        const perkScreen = document.getElementById('perkScreen');
+        if (perkScreen && perkScreen.classList.contains('active')) {
+            // Already showing, don't show another
+            return;
+        }
+        
+        if (state.pendingPerkSelections.length > 0 && !state.perkSelectionActive) {
+            const next = state.pendingPerkSelections.shift();
+            state.currentPerkType = next.type;
+            
+            // Cancel any active chain drawing
+            if (state.isDrawing) {
+                state.isDrawing = false;
+                state.chain = [];
+                state.pathPoints = [];
+                state.chainColorIdx = null;
+                updateHUD();
+            }
+            
+            triggerPerkSelection();
+            playSound('levelUp');
+        }
+    }
+    
+    function updateXPBar() {
+        // Update NEON text XP display
+        const neonLetters = document.querySelectorAll('.neon-letter');
+        const progress = state.runXP / getXPForRunLevel(state.runLevel);
+        
+        neonLetters.forEach((letter, index) => {
+            const letterProgress = Math.min(1, Math.max(0, (progress * 4) - index));
+            if (letterProgress >= 1) {
+                letter.classList.add('filled');
+                letter.style.opacity = '1';
+            } else if (letterProgress > 0) {
+                letter.classList.add('filling');
+                letter.style.opacity = 0.3 + letterProgress * 0.7;
+            } else {
+                letter.classList.remove('filled', 'filling');
+                letter.style.opacity = '0.3';
+            }
+        });
+        
+        // Update level number
+        const levelNum = document.getElementById('neonLevel');
+        if (levelNum) levelNum.innerText = state.runLevel;
+    }
+    
+    function calculateChainXP(chainLength) {
+        // Base XP scales with chain length
+        let xp = chainLength * 5;
+        // Bonus for long chains
+        if (chainLength >= 5) xp += (chainLength - 4) * 10;
+        if (chainLength >= 10) xp += (chainLength - 9) * 15;
+        // Scale with game phase
+        const phaseMultiplier = 1 + (state.gameTime / 240) * 0.5;
+        return Math.floor(xp * phaseMultiplier);
+    }
+    
+    // ============================================================
+    // PERK SYSTEM
+    // ============================================================
+    
+    function getRarityByLuck() {
+        // Luck now starts at 0, only increased by perks
+        const luck = state.perkMods.luck;
+        const weights = {
+            COMMON: Math.max(10, RARITIES.COMMON.weight - luck * 3),
+            RARE: RARITIES.RARE.weight + luck * 1.5,
+            EPIC: RARITIES.EPIC.weight + luck * 1.2,
+            LEGENDARY: RARITIES.LEGENDARY.weight + luck * 0.4,
+            MYTHIC: RARITIES.MYTHIC.weight + luck * 0.1
+        };
+        
+        const total = Object.values(weights).reduce((a, b) => a + b, 0);
+        let roll = Math.random() * total;
+        
+        for (const [rarity, weight] of Object.entries(weights)) {
+            if (roll < weight) return rarity;
+            roll -= weight;
+        }
+        return 'COMMON';
+    }
+    
+    function generatePerkChoice(excludeIds = []) {
+        const rarity = getRarityByLuck();
+        const rarityIndex = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC'].indexOf(rarity);
+        
+        // Filter perks that have this rarity available AND not already in choices
+        const availablePerks = PERKS.filter(p => p.rarities.includes(rarity) && !excludeIds.includes(p.id));
+        if (availablePerks.length === 0) {
+            // If no perks at this rarity (excluding already chosen), try again with different rarity
+            const allAvailable = PERKS.filter(p => !excludeIds.includes(p.id));
+            if (allAvailable.length === 0) return null; // No perks left at all
+            return generatePerkChoice(excludeIds); // Retry with new rarity roll
+        }
+        
+        const perk = availablePerks[Math.floor(Math.random() * availablePerks.length)];
+        const perkRarityIndex = perk.rarities.indexOf(rarity);
+        const value = perk.values[Math.min(perkRarityIndex, perk.values.length - 1)];
+        
+        return { perk, rarity, value, rarityIndex };
+    }
+    
+    function triggerPerkSelection() {
+        // Prevent double showing
+        if (state.perkSelectionActive) return;
+        const perkScreen = document.getElementById('perkScreen');
+        if (perkScreen.classList.contains('active')) return;
+        
+        state.perkSelectionActive = true;
+        
+        // Generate 3 unique perks (no duplicate perk IDs)
+        const choices = [];
+        const usedIds = [];
+        
+        for (let i = 0; i < 3; i++) {
+            const choice = generatePerkChoice(usedIds);
+            if (choice) {
+                choices.push(choice);
+                usedIds.push(choice.perk.id);
+            }
+        }
+        
+        state.perkChoices = choices;
+        showPerkSelection();
+    }
+    
+    function selectPerk(choice) {
+        if (!choice) {
+            // Skip
+            state.perkSelectionActive = false;
+            hidePerkSelection();
+            // Process next pending perk selection after a short delay
+            setTimeout(() => processNextPerkSelection(), 300);
+            return;
+        }
+        
+        // Check if perk already exists to stack (by ID only, not rarity)
+        const existing = state.activePerks.find(p => p.perk.id === choice.perk.id);
+        if (existing) {
+            existing.stacks++;
+            // Keep track of highest rarity for display
+            const rarityOrder = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC'];
+            if (rarityOrder.indexOf(choice.rarity) > rarityOrder.indexOf(existing.rarity)) {
+                existing.rarity = choice.rarity;
+                existing.value = choice.value;  // Use the better value
+            }
+        } else {
+            state.activePerks.push({ ...choice, stacks: 1 });
+        }
+        
+        recalculatePerkMods();
+        state.perkSelectionActive = false;
+        hidePerkSelection();
+        playSound('bonus');
+        
+        // Process next pending perk selection after a short delay
+        setTimeout(() => processNextPerkSelection(), 300);
+    }
+    
+    function rerollPerks() {
+        if (state.rerolls <= 0) return;
+        state.rerolls--;
+        // Rerolls are capped at 3 per run (no way to gain more)
+        
+        // Generate 3 unique perks
+        const choices = [];
+        const usedIds = [];
+        
+        for (let i = 0; i < 3; i++) {
+            const choice = generatePerkChoice(usedIds);
+            if (choice) {
+                choices.push(choice);
+                usedIds.push(choice.perk.id);
+            }
+        }
+        
+        state.perkChoices = choices;
+        updatePerkSelectionUI();
+    }
+    
+    function recalculatePerkMods() {
+        // Reset mods
+        state.perkMods = {
+            difficulty: 1.0,
+            points: 1.0,
+            luck: 0,
+            xp: 1.0,
+            bonusEfficacy: 1.0,
+            bonusSpawn: 0,
+            randomBonusInterval: 0,
+            chainPopCount: 0,
+            sizeReductionThreshold: 0,
+            meteoriteInterval: 0,
+            colorChainBonus: 0,
+            autoBotInterval: 0,
+            laserOnChain: false,
+            agentInterval: 0,
+            waveAgentInterval: 0,
+            agentSpeedBoost: 0
+        };
+        
+        // Track agent and wave agent stacks
+        let totalAgentStacks = 0;
+        let bestAgentInterval = Infinity;
+        let totalWaveAgentStacks = 0;
+        let bestWaveAgentInterval = Infinity;
+        let totalAgentSpeedBoost = 0;
+        
+        for (const activePerk of state.activePerks) {
+            // Convert integer percentages to decimals for multipliers
+            const perkValue = activePerk.value;
+            const totalValue = perkValue * activePerk.stacks;
+            
+            switch (activePerk.perk.id) {
+                case 'difficulty':
+                    state.perkMods.difficulty += totalValue / 100;
+                    state.perkMods.points += totalValue / 100;
+                    break;
+                case 'luck':
+                    state.perkMods.luck += totalValue / 100;
+                    break;
+                case 'xp':
+                    state.perkMods.xp += totalValue / 100;
+                    break;
+                case 'bonusEfficacy':
+                    state.perkMods.bonusEfficacy += totalValue / 100;
+                    break;
+                case 'bonusSpawn':
+                    state.perkMods.bonusSpawn += totalValue / 100;
+                    break;
+                case 'randomBonus':
+                    state.perkMods.randomBonusInterval = perkValue; // Use lowest value if stacked
+                    break;
+                case 'agent':
+                    // Track total stacks and best (lowest) interval
+                    totalAgentStacks += activePerk.stacks;
+                    if (perkValue < bestAgentInterval) {
+                        bestAgentInterval = perkValue;
+                    }
+                    break;
+                case 'waveAgent':
+                    // Track wave agent stacks and best interval
+                    totalWaveAgentStacks += activePerk.stacks;
+                    if (perkValue < bestWaveAgentInterval) {
+                        bestWaveAgentInterval = perkValue;
+                    }
+                    break;
+                case 'agentSpeed':
+                    // Stack speed boost additively
+                    totalAgentSpeedBoost += perkValue * activePerk.stacks;
+                    break;
+                case 'chainPop':
+                    state.perkMods.chainPopCount += perkValue * activePerk.stacks;
+                    break;
+                case 'sizeReduction':
+                    state.perkMods.sizeReductionThreshold = perkValue;
+                    break;
+                case 'meteorite':
+                    state.perkMods.meteoriteInterval = perkValue;
+                    break;
+                case 'colorChain':
+                    state.perkMods.colorChainBonus += perkValue * activePerk.stacks;
+                    break;
+                case 'autoBotPerk':
+                    state.perkMods.autoBotInterval = perkValue;
+                    break;
+                case 'laserPerk':
+                    state.perkMods.laserOnChain = true;
+                    break;
+                case 'lethalProtection':
+                    state.lethalProtectionStacks += activePerk.stacks;
+                    break;
+            }
+        }
+        
+        // Store agent speed boost
+        state.perkMods.agentSpeedBoost = totalAgentSpeedBoost;
+        
+        // Spawn regular agents based on total stacks
+        if (totalAgentStacks > 0) {
+            state.perkMods.agentInterval = Math.max(0.2, bestAgentInterval - totalAgentSpeedBoost);
+            while (state.agents.length < totalAgentStacks) {
+                spawnAgent();
+            }
+        }
+        
+        // Spawn wave agents based on total stacks
+        if (totalWaveAgentStacks > 0) {
+            state.perkMods.waveAgentInterval = Math.max(0.2, bestWaveAgentInterval - totalAgentSpeedBoost);
+            while (state.waveAgents.length < totalWaveAgentStacks) {
+                spawnWaveAgent();
+            }
+        }
+    }
+    
+    // ============================================================
+    // AGENT SYSTEM
+    // ============================================================
+    
+    function spawnAgent() {
+        state.agents.push({
+            x: Math.random() * canvas.width,
+            y: HUD_HEIGHT + Math.random() * (canvas.height - HUD_HEIGHT),
+            vx: (Math.random() - 0.5) * 100,
+            vy: (Math.random() - 0.5) * 100,
+            timer: 0
+        });
+    }
+    
+    function updateAgents(dt) {
+        if (state.perkMods.agentInterval === 0) return;
+        
+        for (const agent of state.agents) {
+            // Move randomly
+            agent.x += agent.vx * dt;
+            agent.y += agent.vy * dt;
+            
+            // Bounce off walls
+            if (agent.x < 20 || agent.x > canvas.width - 20) agent.vx *= -1;
+            if (agent.y < HUD_HEIGHT + 20 || agent.y > canvas.height - 20) agent.vy *= -1;
+            
+            // Random direction change
+            if (Math.random() < 0.02) {
+                agent.vx = (Math.random() - 0.5) * 100;
+                agent.vy = (Math.random() - 0.5) * 100;
+            }
+            
+            // Pop closest balloon
+            agent.timer += dt;
+            if (agent.timer >= state.perkMods.agentInterval) {
+                agent.timer = 0;
+                
+                let closest = null;
+                let closestDist = Infinity;
+                
+                for (const c of state.circles) {
+                    if (c.isDead || state.chain.includes(c)) continue;
+                    const d = dist(agent, c);
+                    if (d < closestDist) {
+                        closestDist = d;
+                        closest = c;
+                    }
+                }
+                
+                if (closest) {
+                    // Trigger bonus if balloon has one
+                    if (closest.bonus) activateBonus(closest.bonus);
+                    
+                    // Check for rainbow balloon - reward extra perk
+                    if (isRainbowBalloon(closest)) {
+                        state.pendingPerkSelections.push({ type: 'rainbow' });
+                        spawnFloatingText('EXTRA PERK!', closest.x, closest.y - 30, '#FFD700', 25);
+                        if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                            state.perkSelectionScheduled = true;
+                            setTimeout(() => {
+                                state.perkSelectionScheduled = false;
+                                processNextPerkSelection();
+                            }, 800);
+                        }
+                    }
+                    
+                    createExplosion(closest.x, closest.y, closest.color.hex, closest.radius);
+                    const points = Math.floor(10 * state.perkMods.points);
+                    state.score += points;
+                    addRunXP(5);  // XP for agent kills
+                    spawnFloatingText('+' + points, closest.x, closest.y, '#00d2d3');
+                    closest.isDead = true;
+                    playSound('agentPop');
+                }
+            }
+        }
+    }
+    
+    // ============================================================
+    // WAVE AGENT SYSTEM (Red Agent)
+    // ============================================================
+    
+    function spawnWaveAgent() {
+        state.waveAgents.push({
+            x: Math.random() * canvas.width,
+            y: HUD_HEIGHT + Math.random() * (canvas.height - HUD_HEIGHT),
+            vx: (Math.random() - 0.5) * 60,
+            vy: (Math.random() - 0.5) * 60,
+            timer: 0,
+            waveRadius: 0,
+            waveActive: false
+        });
+    }
+    
+    function updateWaveAgents(dt) {
+        if (state.perkMods.waveAgentInterval === 0) return;
+        
+        for (const agent of state.waveAgents) {
+            // Move slower than regular agents
+            agent.x += agent.vx * dt;
+            agent.y += agent.vy * dt;
+            
+            // Bounce off walls
+            if (agent.x < 20 || agent.x > canvas.width - 20) agent.vx *= -1;
+            if (agent.y < HUD_HEIGHT + 20 || agent.y > canvas.height - 20) agent.vy *= -1;
+            
+            // Random direction change
+            if (Math.random() < 0.015) {
+                agent.vx = (Math.random() - 0.5) * 60;
+                agent.vy = (Math.random() - 0.5) * 60;
+            }
+            
+            // Handle wave animation
+            if (agent.waveActive) {
+                agent.waveRadius += 200 * dt;  // Wave expands
+                
+                // Pop balloons caught in wave
+                const waveWidth = 15;
+                for (const c of state.circles) {
+                    if (c.isDead || state.chain.includes(c)) continue;
+                    const d = dist(agent, c);
+                    if (d >= agent.waveRadius - waveWidth && d <= agent.waveRadius + c.radius) {
+                        // Trigger bonus if balloon has one
+                        if (c.bonus) activateBonus(c.bonus);
+                        
+                        // Check for rainbow balloon - reward extra perk
+                        if (isRainbowBalloon(c)) {
+                            state.pendingPerkSelections.push({ type: 'rainbow' });
+                            spawnFloatingText('EXTRA PERK!', c.x, c.y - 30, '#FFD700', 25);
+                            if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                                state.perkSelectionScheduled = true;
+                                setTimeout(() => {
+                                    state.perkSelectionScheduled = false;
+                                    processNextPerkSelection();
+                                }, 800);
+                            }
+                        }
+                        
+                        createExplosion(c.x, c.y, c.color.hex, c.radius);
+                        const points = Math.floor(8 * state.perkMods.points);
+                        state.score += points;
+                        addRunXP(4);  // XP for wave agent kills
+                        c.isDead = true;
+                    }
+                }
+                
+                // Wave expires at short range
+                if (agent.waveRadius > 80) {
+                    agent.waveActive = false;
+                    agent.waveRadius = 0;
+                }
+            }
+            
+            // Trigger wave pulse
+            agent.timer += dt;
+            if (agent.timer >= state.perkMods.waveAgentInterval && !agent.waveActive) {
+                agent.timer = 0;
+                agent.waveActive = true;
+                agent.waveRadius = 0;
+                playSound('agentPop');
+            }
+        }
+    }
+    
+    // ============================================================
+    // METEORITE SYSTEM
+    // ============================================================
+    
+    function spawnMeteorite() {
+        const x = 50 + Math.random() * (canvas.width - 100);
+        state.meteorites.push({
+            x: x,
+            y: HUD_HEIGHT,
+            targetY: HUD_HEIGHT + Math.random() * (canvas.height - HUD_HEIGHT - 100),
+            radius: 0,
+            maxRadius: config.startRadius * 5,
+            progress: 0
+        });
+    }
+    
+    function updateMeteorites(dt) {
+        if (state.perkMods.meteoriteInterval === 0) return;
+        
+        state.meteoriteTimer += dt;
+        if (state.meteoriteTimer >= state.perkMods.meteoriteInterval) {
+            state.meteoriteTimer = 0;
+            spawnMeteorite();
+        }
+        
+        for (let i = state.meteorites.length - 1; i >= 0; i--) {
+            const m = state.meteorites[i];
+            m.progress += dt * 0.5;
+            m.radius = m.maxRadius * Math.min(1, m.progress);
+            
+            if (m.progress >= 1) {
+                // Impact - destroy all orbs in radius
+                const impactPoint = { x: m.x, y: m.targetY };
+                for (const c of state.circles) {
+                    if (c.isDead || state.chain.includes(c)) continue;  // Don't pop chain circles
+                    // Check distance from circle to impact point
+                    if (dist(c, impactPoint) < m.maxRadius + c.radius) {
+                        // Trigger bonus if balloon has one
+                        if (c.bonus) activateBonus(c.bonus);
+                        
+                        // Check for rainbow balloon - reward extra perk
+                        if (isRainbowBalloon(c)) {
+                            state.pendingPerkSelections.push({ type: 'rainbow' });
+                            spawnFloatingText('EXTRA PERK!', c.x, c.y - 30, '#FFD700', 25);
+                            if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                                state.perkSelectionScheduled = true;
+                                setTimeout(() => {
+                                    state.perkSelectionScheduled = false;
+                                    processNextPerkSelection();
+                                }, 800);
+                            }
+                        }
+                        
+                        createExplosion(c.x, c.y, c.color.hex, c.radius);
+                        const points = Math.floor(15 * state.perkMods.points);
+                        state.score += points;
+                        addRunXP(8);  // XP for meteorite kills
+                        c.isDead = true;
+                    }
+                }
+                createExplosion(m.x, m.targetY, '#FF9F43', m.maxRadius);
+                spawnFloatingText('METEOR!', m.x, m.targetY, '#FF9F43', 25);
+                playSound('pop');
+                state.meteorites.splice(i, 1);
+            }
+        }
+    }
+    
+    // ============================================================
+    // RAINBOW BALLOON
+    // ============================================================
+    
+    function isRainbowBalloon(circle) {
+        return circle.colorIdx === -1;
+    }
+    
+    function spawnRainbowBalloon() {
+        const padding = 20;
+        const x = padding + Math.random() * (canvas.width - padding * 2);
+        const y = HUD_HEIGHT + Math.random() * (canvas.height - HUD_HEIGHT - padding);
+        
+        state.circles.push({
+            x, y,
+            radius: config.startRadius,
+            colorIdx: -1,  // Special rainbow index
+            color: { hex: '#FFFFFF', glow: 'rgba(255,255,255,0.8)' },
+            spawnTime: Date.now(),
+            bonus: null,
+            bonusAngle: 0,
+            stress: 0,
+            squishTimer: 0,
+            isDead: false,
+            isRainbow: true
+        });
+    }
+    
+    function resize() {
+        if (phoneWrapper && canvas) {
+            canvas.width = phoneWrapper.clientWidth;
+            canvas.height = phoneWrapper.clientHeight;
+        }
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ============================================================
+    // BONUS SYSTEM
+    // ============================================================
+    
+    function getRandomBonus() {
+        // Apply bonus spawn perk modifier
+        const effectiveChance = BONUS_DROP_CHANCE * (1 + state.perkMods.bonusSpawn);
+        if (Math.random() > effectiveChance) return null;
+
+        const totalWeight = BONUSES.reduce((sum, b) => sum + b.weight, 0);
+        let random = Math.random() * totalWeight;
+
+        for (const bonus of BONUSES) {
+            if (random < bonus.weight) return bonus;
+            random -= bonus.weight;
+        }
+        return BONUSES[0];
+    }
+
+    function showBonusOverlay(iconType, text) {
+        bonusDesc.innerText = text;
+        bonusCtx.clearRect(0, 0, 120, 120);
+        bonusCtx.save();
+        bonusCtx.translate(60, 60);
+        drawBonusIcon(bonusCtx, iconType, 50);
+        bonusCtx.restore();
+
+        bonusOverlay.classList.remove('active');
+        void bonusOverlay.offsetWidth; // Force reflow
+        bonusOverlay.classList.add('active');
+
+        setTimeout(() => bonusOverlay.classList.remove('active'), 1200);
+    }
+
+    function activateBonus(bonus) {
+        showBonusOverlay(bonus.type, bonus.text);
+        
+        // Track bonuses collected
+        state.bonusesCollected++;
+        playSound('bonus');
+        
+        // Apply bonus efficacy perk
+        const efficacy = state.perkMods.bonusEfficacy;
+
+        switch (bonus.type) {
+            case 'shield':
+                state.effects.shield = true;
+                setTimeout(() => state.effects.shield = false, 3000 * efficacy);  // Nerfed to 3s
+                break;
+
+            case 'extraLife':
+                state.lives = Math.min(state.lives + 3, MAX_LIVES);
+                break;
+
+            case 'clearColor':
+                const targetColor = Math.floor(Math.random() * 4);
+                state.circles.forEach(c => {
+                    if (c.colorIdx === targetColor && !state.chain.includes(c)) {
+                        createExplosion(c.x, c.y, c.color.hex, c.radius);
+                        state.score += Math.floor(10 * state.perkMods.points);
+                        addRunXP(5);  // XP for clear color kills
+                        c.isDead = true;
+                    }
+                });
+                break;
+
+            case 'clearAll':
+                let clearCount = 0;
+                state.circles.forEach(c => {
+                    if (state.chain.includes(c)) return;  // Don't clear chain circles
+                    
+                    // Check for rainbow balloon - reward extra perk
+                    if (isRainbowBalloon(c)) {
+                        state.pendingPerkSelections.push({ type: 'rainbow' });
+                        spawnFloatingText('EXTRA PERK!', c.x, c.y - 30, '#FFD700', 25);
+                        if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                            state.perkSelectionScheduled = true;
+                            setTimeout(() => {
+                                state.perkSelectionScheduled = false;
+                                processNextPerkSelection();
+                            }, 800);
+                        }
+                    }
+                    
+                    createExplosion(c.x, c.y, c.color.hex, c.radius);
+                    addRunXP(3);  // XP for clear all kills
+                    clearCount++;
+                    c.isDead = true;
+                });
+                state.score += Math.floor(100 * state.perkMods.points);
+                break;
+
+            case 'unify':
+                // Convert all orbs to a random color and force spawns for 1 second
+                const unifyColorIdx = Math.floor(Math.random() * 4);
+                const unifyColor = COLORS[unifyColorIdx];
+                state.circles.forEach(c => {
+                    if (!c.isDead && !c.isRainbow) {
+                        c.colorIdx = unifyColorIdx;
+                        c.color = unifyColor;
+                        createParticles(c.x, c.y, unifyColor.hex, 3);
+                    }
+                });
+                state.effects.unifyColor = unifyColorIdx;
+                setTimeout(() => {
+                    state.effects.unifyColor = null;
+                }, 1000 * efficacy);
+                break;
+
+            case 'shrink':
+                const shrinkAmount = 0.5 - (efficacy - 1) * 0.1;  // More efficacy = more shrink
+                state.circles.forEach(c => c.radius *= Math.max(0.3, shrinkAmount));
+                break;
+
+            case 'extender':
+                state.effects.extender = true;
+                setTimeout(() => state.effects.extender = false, 10000 * efficacy);
+                break;
+
+            case 'sturdy':  // Renamed from ghost - makes orbs harder to pop
+                state.effects.sturdy = true;
+                setTimeout(() => state.effects.sturdy = false, 8000 * efficacy);
+                break;
+
+            case 'laser':
+                state.effects.laser = true;
+                setTimeout(() => state.effects.laser = false, 8000 * efficacy);
+                break;
+
+            case 'autoBot':
+                state.effects.autoBot = true;
+                state.autoBotTimer = 0;
+                setTimeout(() => state.effects.autoBot = false, 3000 * efficacy);
+                break;
+
+            case 'doubleMult':
+                state.effects.doubleMult = true;
+                multiplierDisplay.classList.add('active-bonus');
+                setTimeout(() => {
+                    state.effects.doubleMult = false;
+                    multiplierDisplay.classList.remove('active-bonus');
+                }, 10000 * efficacy);
+                break;
+        }
+    }
+
+    // ============================================================
+    // CIRCLE SPAWNING
+    // ============================================================
+    
+    function spawnCircle(forceColor = null) {
+        if (state.circles.length >= config.maxCircles) return;
+
+        // Determine color
+        let colorIdx = forceColor;
+        
+        // If unify effect is active, force that color
+        if (colorIdx === null && state.effects.unifyColor !== null) {
+            colorIdx = state.effects.unifyColor;
+        }
+        
+        // Random color selection (no auto-balancing)
+        if (colorIdx === null) {
+            colorIdx = Math.floor(Math.random() * 4);
+        }
+
+        // Find valid position
+        const padding = 20;
+        let x, y, attempts = 0;
+
+        do {
+            x = padding + Math.random() * (canvas.width - padding * 2);
+            y = HUD_HEIGHT + Math.random() * (canvas.height - HUD_HEIGHT - padding);
+            attempts++;
+        } while (attempts < 20);
+
+        state.circles.push({
+            x,
+            y,
+            radius: config.startRadius,
+            colorIdx,
+            color: COLORS[colorIdx],
+            spawnTime: Date.now(),
+            bonus: forceColor === null ? getRandomBonus() : null,
+            bonusAngle: 0,
+            stress: 0,
+            squishTimer: 0,
+            isDead: false
+        });
+    }
+    
+    // Separate slow spawn to ensure minimum 3 of each color
+    function spawnColorBalance() {
+        if (state.circles.length >= config.maxCircles) return;
+        
+        const counts = [0, 0, 0, 0];
+        state.circles.forEach(c => {
+            if (!c.isDead && c.colorIdx >= 0) counts[c.colorIdx]++;
+        });
+
+        // Find colors with < 3 circles
+        const lowColors = counts.map((c, i) => c < 3 ? i : -1).filter(i => i >= 0);
+
+        if (lowColors.length > 0) {
+            // Pick random low color and spawn one
+            const colorIdx = lowColors[Math.floor(Math.random() * lowColors.length)];
+            
+            const padding = 20;
+            let x = padding + Math.random() * (canvas.width - padding * 2);
+            let y = HUD_HEIGHT + Math.random() * (canvas.height - HUD_HEIGHT - padding);
+
+            state.circles.push({
+                x,
+                y,
+                radius: config.startRadius,
+                colorIdx,
+                color: COLORS[colorIdx],
+                spawnTime: Date.now(),
+                bonus: null,  // Balance spawns don't have bonuses
+                bonusAngle: 0,
+                stress: 0,
+                squishTimer: 0,
+                isDead: false
+            });
+        }
+    }
+
+    // ============================================================
+    // INPUT HANDLING
+    // ============================================================
+    
+    function handleStart(clientX, clientY) {
+        if (state.screen !== 'playing') return;
+
+        const { x, y } = getGamePos(clientX, clientY);
+        const grabMultiplier = state.effects.extender ? 2.5 : 1.5;
+
+        // Find best circle to grab - prioritize by direct hit, then extended range
+        let candidates = [];
+        for (const c of state.circles) {
+            if (c.isDead) continue;
+            
+            // Rainbow orbs cannot start a chain
+            if (c.isRainbow && !state.isDrawing) continue;
+            
+            const d = dist({ x, y }, c);
+            
+            // Direct hit inside the circle
+            if (d <= c.radius) {
+                candidates.push({ circle: c, dist: d, priority: 1 });
+            } 
+            // Extended grab range
+            else if (d <= c.radius * grabMultiplier) {
+                candidates.push({ circle: c, dist: d, priority: 2 });
+            }
+            // Extra generous range for starting circle when completing chain
+            else if (state.isDrawing && c === state.chain[0] && state.chain.length >= 3) {
+                const completionRadius = Math.max(c.radius * 1.5, c.radius + 20);
+                if (d <= completionRadius) {
+                    candidates.push({ circle: c, dist: d, priority: 0 }); // Highest priority
+                }
+            }
+        }
+
+        candidates.sort((a, b) => {
+            if (a.priority !== b.priority) return a.priority - b.priority;
+            return a.dist - b.dist;
+        });
+
+        const target = candidates.length > 0 ? candidates[0].circle : null;
+
+        if (target) {
+            if (state.isDrawing) {
+                // Check if completing chain
+                if (state.chain.length >= 3 && target === state.chain[0]) {
+                    completeChain();
+                    return;
+                }
+            } else {
+                // Start new chain (rainbow orbs already filtered out above)
+                state.isDrawing = true;
+                state.chain = [target];
+                state.chainColorIdx = target.colorIdx;
+                state.pointerPos = { x, y };
+                state.pathPoints = [{ x: target.x, y: target.y }];
+                
+                // Pick random starting note for this chain
+                state.chainBaseNote = Math.floor(Math.random() * 7); // 0-6 for scale degree
+                playSound('chain');
+                
+                updateHUD();
+            }
+        }
+    }
+
+    function handleMove(clientX, clientY) {
+        if (!state.isDrawing || state.screen !== 'playing') return;
+
+        const { x, y } = getGamePos(clientX, clientY);
+        state.pointerPos = { x, y };
+
+        // Add to path if moved enough
+        const lastPoint = state.pathPoints[state.pathPoints.length - 1];
+        if (dist(lastPoint, { x, y }) > 10) {
+            state.pathPoints.push({ x, y });
+        }
+
+        const grabMultiplier = state.effects.extender ? 2.5 : 1.3;
+        
+        // Check for circle connections
+        for (const c of state.circles) {
+            if (c.isDead) continue;
+
+            // Rainbow balloons can join any chain (but can't start one)
+            const canJoin = (c.colorIdx === state.chainColorIdx) || c.isRainbow;
+            
+            // For adding new circles to chain
+            if (canJoin && !state.chain.includes(c)) {
+                // Check direct touch
+                if (dist({ x, y }, c) < c.radius * grabMultiplier) {
+                    state.chain.push(c);
+                    state.pathPoints.push({ x: c.x, y: c.y });
+                    createParticles(c.x, c.y, c.color.hex, 3);
+                    playSound('chain');
+                }
+                // Also check if current path segment crosses the circle
+                else if (distToSegment(c, lastPoint, { x, y }) < c.radius * 1.1) {
+                    state.chain.push(c);
+                    state.pathPoints.push({ x: c.x, y: c.y });
+                    createParticles(c.x, c.y, c.color.hex, 3);
+                    playSound('chain');
+                }
+            } 
+            // For completing chain - more generous detection on start circle
+            else if (c === state.chain[0] && state.chain.length >= 3) {
+                // Larger hit zone for completing chain
+                const completionRadius = Math.max(c.radius * 1.5, c.radius + 25);
+                // Check direct touch or path crossing
+                if (dist({ x, y }, c) < completionRadius || 
+                    distToSegment(c, lastPoint, { x, y }) < completionRadius) {
+                    completeChain();
+                    return;
+                }
+            }
+        }
+    }
+
+    function handleEnd() {
+        if (state.isDrawing) {
+            state.isDrawing = false;
+            state.chain = [];
+            state.pathPoints = [];
+            updateHUD();
+        }
+    }
+
+    // ============================================================
+    // CHAIN COMPLETION
+    // ============================================================
+    
+    function completeChain() {
+        const len = state.chain.length;
+        let points = len * 10;
+        
+        // Check if chain includes rainbow balloon
+        const hasRainbow = state.chain.some(c => c.isRainbow);
+
+        // Calculate center
+        let cx = 0, cy = 0;
+        state.chain.forEach(c => { cx += c.x; cy += c.y; });
+        cx /= len;
+        cy /= len;
+
+        // Track chains completed
+        state.chainsCompleted++;
+        state.chainsSinceRandomBonus++;
+        
+        // Track longest chain
+        if (len > state.longestChain) {
+            state.longestChain = len;
+        }
+        
+        // Award XP
+        const xpGained = calculateChainXP(len);
+        addRunXP(xpGained);
+        spawnFloatingText('+' + xpGained + ' XP', cx, cy + 30, '#00d2d3', 15);
+        
+        // Every 3 chains completed: +1 HP
+        if (state.chainsCompleted % 3 === 0) {
+            state.lives = Math.min(state.lives + 1, MAX_LIVES);
+            spawnFloatingText('+1 HP (3 CHAINS)', cx, cy - 30, '#ff4757');
+        }
+
+        // Bonus for 5+ chain
+        if (len >= 5) {
+            points += len * 10;
+            state.streak++;
+            spawnFloatingText(`${len} LINK!`, cx, cy, '#fff', 30);
+        }
+        
+        // Perk: Chain Pop - pop extra balloons on chain of 10+
+        if (len >= 10 && state.perkMods.chainPopCount > 0) {
+            let popped = 0;
+            for (const c of state.circles) {
+                if (c.isDead || state.chain.includes(c)) continue;
+                if (popped >= state.perkMods.chainPopCount) break;
+                // Trigger bonus if balloon has one
+                if (c.bonus) activateBonus(c.bonus);
+                
+                // Check for rainbow balloon - reward extra perk
+                if (isRainbowBalloon(c)) {
+                    state.pendingPerkSelections.push({ type: 'rainbow' });
+                    spawnFloatingText('EXTRA PERK!', c.x, c.y - 30, '#FFD700', 25);
+                    if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                        state.perkSelectionScheduled = true;
+                        setTimeout(() => {
+                            state.perkSelectionScheduled = false;
+                            processNextPerkSelection();
+                        }, 800);
+                    }
+                }
+                
+                createExplosion(c.x, c.y, c.color.hex, c.radius);
+                state.score += Math.floor(15 * state.perkMods.points);
+                addRunXP(8);  // XP for chain pop kills
+                c.isDead = true;
+                popped++;
+            }
+            if (popped > 0) {
+                spawnFloatingText('CHAIN POP x' + popped, cx, cy - 50, '#FF9F43');
+            }
+        }
+        
+        // Perk: Size Reduction
+        if (state.perkMods.sizeReductionThreshold > 0 && len >= state.perkMods.sizeReductionThreshold) {
+            state.circles.forEach(c => {
+                if (!c.isDead) c.radius *= 0.8;
+            });
+            spawnFloatingText('MINIMIZED!', cx, cy - 70, '#9B59B6');
+        }
+        
+        // Perk: Laser on chain of 12+
+        if (state.perkMods.laserOnChain && len >= 12) {
+            // Spawn crossing lasers
+            const laserKills = fireCrossingLasers();
+            if (laserKills > 0) {
+                spawnFloatingText('LASER STORM +' + (laserKills * 30), cx, cy - 90, '#3B8BFF');
+            }
+        }
+        
+        // Perk: Random bonus trigger
+        if (state.perkMods.randomBonusInterval > 0 && 
+            state.chainsSinceRandomBonus >= state.perkMods.randomBonusInterval) {
+            state.chainsSinceRandomBonus = 0;
+            const randomBonus = BONUSES[Math.floor(Math.random() * BONUSES.length)];
+            activateBonus(randomBonus);
+        }
+
+        // Apply multipliers with perk bonus
+        const finalMultiplier = state.multiplier * (state.effects.doubleMult ? 2 : 1) * state.perkMods.points;
+        state.score += Math.floor(points * finalMultiplier);
+
+        const chainColorIdx = state.chainColorIdx;
+        const toRemove = [...state.chain];
+
+        // Laser effect
+        if (state.effects.laser) {
+            let laserKills = 0;
+            for (let i = 0; i < state.chain.length - 1; i++) {
+                const p1 = state.chain[i];
+                const p2 = state.chain[i + 1];
+                state.circles.forEach(c => {
+                    if (!state.chain.includes(c) && !c.isDead) {
+                        if (distToSegment(c, p1, p2) < c.radius) {
+                            // Trigger bonus if balloon has one
+                            if (c.bonus) activateBonus(c.bonus);
+                            
+                            // Check for rainbow balloon - reward extra perk
+                            if (isRainbowBalloon(c)) {
+                                state.pendingPerkSelections.push({ type: 'rainbow' });
+                                spawnFloatingText('EXTRA PERK!', c.x, c.y - 30, '#FFD700', 25);
+                                if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                                    state.perkSelectionScheduled = true;
+                                    setTimeout(() => {
+                                        state.perkSelectionScheduled = false;
+                                        processNextPerkSelection();
+                                    }, 800);
+                                }
+                            }
+                            
+                            c.isDead = true;
+                            createExplosion(c.x, c.y, '#fff', c.radius);
+                            state.score += Math.floor(25 * state.perkMods.points);
+                            addRunXP(10);  // XP for laser kills
+                            laserKills++;
+                        }
+                    }
+                });
+            }
+            if (laserKills > 0) {
+                spawnFloatingText('LASER HIT +' + (laserKills * 50), cx, cy, '#00d2d3');
+            }
+        }
+        
+        // Perk: Color Chain - auto-connect extra orbs
+        if (state.perkMods.colorChainBonus > 0 && chainColorIdx >= 0) {
+            let extraConnected = 0;
+            for (const c of state.circles) {
+                if (c.isDead || toRemove.includes(c)) continue;
+                if (c.colorIdx === chainColorIdx && extraConnected < state.perkMods.colorChainBonus) {
+                    toRemove.push(c);
+                    extraConnected++;
+                    state.score += Math.floor(10 * finalMultiplier);
+                    addRunXP(5);  // XP for color surge kills
+                }
+            }
+            if (extraConnected > 0) {
+                spawnFloatingText('COLOR SURGE +' + extraConnected, cx, cy + 50, '#00E676');
+            }
+        }
+
+        // Remove chained circles
+        toRemove.forEach(c => {
+            if (c.bonus) activateBonus(c.bonus);
+            createExplosion(c.x, c.y, c.color.hex, c.radius);
+            c.isDead = true;
+        });
+        
+        // Rainbow balloon adds a perk selection to the queue
+        if (hasRainbow) {
+            state.pendingPerkSelections.push({ type: 'rainbow' });
+            spawnFloatingText('EXTRA PERK!', cx, cy - 100, '#FFD700', 35);
+            
+            // Schedule processing if not already scheduled
+            if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                state.perkSelectionScheduled = true;
+                setTimeout(() => {
+                    state.perkSelectionScheduled = false;
+                    processNextPerkSelection();
+                }, 800);
+            }
+        }
+
+        // Color replenishment is now handled by separate balance spawn system
+        // No immediate replenishment after chain completion
+
+        // Board clear bonus
+        if (state.circles.filter(c => !c.isDead).length === 0) {
+            state.score += Math.floor(1000 * state.perkMods.points);
+            spawnFloatingText('CLEARED!', canvas.width / 2, canvas.height / 2, '#fff', 50);
+        }
+
+        // Reset chain state
+        state.isDrawing = false;
+        state.chain = [];
+        state.pathPoints = [];
+        playSound('chain');
+        updateHUD();
+    }
+    
+    // Crossing lasers for laser perk
+    function fireCrossingLasers() {
+        let kills = 0;
+        // Two crossing lines
+        const lines = [
+            { x1: 0, y1: HUD_HEIGHT + 50, x2: canvas.width, y2: canvas.height - 50 },
+            { x1: canvas.width, y1: HUD_HEIGHT + 50, x2: 0, y2: canvas.height - 50 }
+        ];
+        
+        for (const line of lines) {
+            for (const c of state.circles) {
+                if (c.isDead || state.chain.includes(c)) continue;  // Don't kill chain circles
+                if (distToSegment(c, { x: line.x1, y: line.y1 }, { x: line.x2, y: line.y2 }) < c.radius + 10) {
+                    // Trigger bonus if balloon has one
+                    if (c.bonus) activateBonus(c.bonus);
+                    
+                    // Check for rainbow balloon - reward extra perk
+                    if (isRainbowBalloon(c)) {
+                        state.pendingPerkSelections.push({ type: 'rainbow' });
+                        spawnFloatingText('EXTRA PERK!', c.x, c.y - 30, '#FFD700', 25);
+                        if (!state.perkSelectionActive && !state.perkSelectionScheduled) {
+                            state.perkSelectionScheduled = true;
+                            setTimeout(() => {
+                                state.perkSelectionScheduled = false;
+                                processNextPerkSelection();
+                            }, 800);
+                        }
+                    }
+                    
+                    createExplosion(c.x, c.y, '#3B8BFF', c.radius);
+                    state.score += Math.floor(30 * state.perkMods.points);
+                    addRunXP(12);  // XP for laser storm kills
+                    c.isDead = true;
+                    kills++;
+                }
+            }
+        }
+        return kills;
+    }
+
+    // ============================================================
+    // AUTO BOT
+    // ============================================================
+    
+    function runAutoBot() {
+        if (state.autoBotTimer++ < 30) return;
+        state.autoBotTimer = 0;
+
+        const groups = [[], [], [], []];
+        state.circles.forEach(c => {
+            // Skip rainbow balloons (colorIdx = -1)
+            if (!c.isDead && c.colorIdx >= 0 && c.colorIdx < 4) groups[c.colorIdx].push(c);
+        });
+
+        for (let colorIdx = 0; colorIdx < groups.length; colorIdx++) {
+            const group = groups[colorIdx];
+            
+            // Skip the current chain color if player is drawing
+            if (state.isDrawing && colorIdx === state.chainColorIdx) continue;
+            
+            if (group.length >= 3) {
+                const [c1, c2, c3] = group;
+
+                state.hudAnimations.push({
+                    type: 'botLine',
+                    path: [{ x: c1.x, y: c1.y }, { x: c2.x, y: c2.y }, { x: c3.x, y: c3.y }],
+                    life: 20,
+                    color: c1.color.hex
+                });
+
+                [c1, c2, c3].forEach(c => {
+                    createExplosion(c.x, c.y, c.color.hex, c.radius);
+                    c.isDead = true;
+                });
+
+                state.score += 30;
+                addRunXP(15);  // XP for autobot chains
+                return;
+            }
+        }
+    }
+
+    // ============================================================
+    // PHYSICS
+    // ============================================================
+    
+    function resolveCollisions(dt) {
+        for (let k = 0; k < COLLISION_ITERATIONS; k++) {
+            for (let i = 0; i < state.circles.length; i++) {
+                const c1 = state.circles[i];
+                if (c1.isDead) continue;
+
+                c1.stress = 0;
+
+                // Validate position
+                if (!isValidNumber(c1.x) || !isValidNumber(c1.y)) {
+                    c1.x = canvas.width / 2;
+                    c1.y = canvas.height / 2;
+                }
+
+                // Check against other circles
+                for (let j = i + 1; j < state.circles.length; j++) {
+                    const c2 = state.circles[j];
+                    if (c2.isDead) continue;
+
+                    let dx = c2.x - c1.x;
+                    let dy = c2.y - c1.y;
+                    let d2 = dx * dx + dy * dy;
+                    const minD = c1.radius + c2.radius;
+
+                    if (d2 < minD * minD) {
+                        let d = Math.sqrt(d2);
+                        if (d < 0.001) {
+                            dx = 0.001;
+                            dy = 0;
+                            d = 0.001;
+                        }
+
+                        const overlap = minD - d;
+                        const nx = dx / d;
+                        const ny = dy / d;
+                        const push = Math.min(overlap * 0.15, 2.0);
+
+                        c1.x -= nx * push;
+                        c1.y -= ny * push;
+                        c2.x += nx * push;
+                        c2.y += ny * push;
+                        c1.stress += overlap;
+                        c2.stress += overlap;
+                    }
+                }
+
+                // Clamp to bounds
+                c1.x = clamp(c1.x, c1.radius, canvas.width - c1.radius);
+                c1.y = clamp(c1.y, c1.radius + HUD_HEIGHT - 10, canvas.height - c1.radius);
+            }
+        }
+    }
+
+    // ============================================================
+    // PARTICLES & EFFECTS
+    // ============================================================
+    
+    function createParticles(x, y, color, count = 6) {
+        const pos = safePosition(x, y);
+
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2 + Math.random() * 4;
+            state.particles.push({
+                x: pos.x,
+                y: pos.y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                life: 1.0,
+                color,
+                size: 2 + Math.random() * 4
+            });
+        }
+    }
+
+    function createExplosion(x, y, color, radius) {
+        const pos = safePosition(x, y);
+        createParticles(pos.x, pos.y, color, 6);
+        state.particles.push({
+            x: pos.x,
+            y: pos.y,
+            type: 'ring',
+            life: 1,
+            size: radius,
+            color
+        });
+    }
+
+    function spawnFloatingText(text, x, y, color, size = 24) {
+        const pos = safePosition(x, y);
+        state.animations.push({
+            type: 'text',
+            text,
+            x: pos.x,
+            y: pos.y,
+            color,
+            size,
+            life: 1.0,
+            vy: -2
+        });
+    }
+
+    // ============================================================
+    // UPDATE LOOP
+    // ============================================================
+    
+    function update(dt) {
+        // Skip update if perk selection is active
+        if (state.perkSelectionActive) return;
+        
+        state.gameTime += dt;
+
+        // Difficulty scaling - with perk modifier
+        let effectiveTime = state.gameTime;
+        const diffMod = state.perkMods.difficulty;
+        
+        // SURVIVAL MODE: After 10 minutes, exponential scaling
+        if (state.gameTime > 600) {
+            config.survivalMode = true;
+            const survivalTime = state.gameTime - 600;
+            // Exponential growth factor
+            const expFactor = Math.pow(1.002, survivalTime);
+            effectiveTime = 600 + survivalTime * expFactor * 0.5;
+        } else if (state.gameTime > 120) {
+            // After 2 minutes, slow down scaling
+            effectiveTime = 120 + (state.gameTime - 120) * 0.45;
+        }
+
+        // Growth rate with difficulty perk - scales faster with time
+        config.growthRate = (3.0 + (effectiveTime * 0.05)) * diffMod;
+        
+        // In survival mode, growth rate increases even faster
+        if (config.survivalMode) {
+            const survivalBonus = (state.gameTime - 600) * 0.02;
+            config.growthRate += survivalBonus;
+        }
+        
+        // Max balloon radius increases with difficulty (allows bigger balloons over time)
+        config.maxBalloonRadius = Math.min(150, 80 + effectiveTime * 0.1);
+
+        // Spawn rate with difficulty perk (lower = faster spawns)
+        const baseSpawnRate = Math.max(350, 1800 - (effectiveTime * 12));
+        config.spawnRate = Math.max(100, baseSpawnRate / diffMod);
+        
+        // Survival mode: extreme spawn rates
+        if (config.survivalMode) {
+            config.spawnRate = Math.max(50, config.spawnRate * 0.7);
+        }
+
+        // Max circles
+        config.maxCircles = Math.min(150, Math.floor((30 + (state.gameTime * 0.15)) * diffMod));
+
+        // Update difficulty bar
+        const progress = Math.min(1, state.gameTime / config.maxDifficultyTime);
+        diffBarFill.style.width = (progress * 100) + '%';
+
+        let diffIndex = Math.floor(progress * (DIFF_LEVELS.length - 1));
+        
+        // After hitting max difficulty, show INSANE+ with time
+        if (state.gameTime >= config.maxDifficultyTime) {
+            const insaneLevel = Math.floor((state.gameTime - config.maxDifficultyTime) / 30) + 1;
+            if (config.survivalMode) {
+                diffText.innerText = 'SURVIVAL +' + Math.floor((state.gameTime - 600) / 60);
+            } else {
+                diffText.innerText = 'INSANE +' + insaneLevel;
+            }
+            diffBarWrap.classList.add('insane-mode');
+        } else {
+            diffText.innerText = DIFF_LEVELS[diffIndex];
+            diffBarWrap.classList.remove('insane-mode');
+        }
+
+        // MULTIPLIER GROWTH with perk bonus
+        const baseMultiplier = (1.0 + (diffIndex * 0.2)) * state.perkMods.points;
+        
+        // After INSANE mode (4 min), +0.5x every 15 seconds
+        // In survival mode, bonus scales exponentially
+        let insaneBonus = 0;
+        if (state.gameTime > config.maxDifficultyTime) {
+            const timeInInsane = state.gameTime - config.maxDifficultyTime;
+            if (config.survivalMode) {
+                // Exponential multiplier growth in survival mode
+                const survivalTime = state.gameTime - 600;
+                const expMultFactor = Math.pow(1.001, survivalTime);  // Exponential growth
+                insaneBonus = (Math.floor(timeInInsane / 10) * 0.8) * expMultFactor;
+            } else {
+                insaneBonus = Math.floor(timeInInsane / 15) * 0.5;
+            }
+        }
+        
+        state.multiplier = baseMultiplier + insaneBonus;
+        
+        // Update multiplier display
+        const displayMult = state.effects.doubleMult ? state.multiplier * 2 : state.multiplier;
+        multiplierDisplay.innerText = 'x' + displayMult.toFixed(1);
+
+        // Update timer
+        timeVal.innerText = formatTime(state.gameTime);
+
+        // Spawn circles (difficulty-scaled, random color)
+        if (Date.now() - state.lastSpawn > config.spawnRate) {
+            spawnCircle();
+            
+            // Rare rainbow balloon spawn (1% chance, increases in survival)
+            const rainbowChance = config.survivalMode ? 0.03 : 0.01;
+            if (Math.random() < rainbowChance) {
+                spawnRainbowBalloon();
+            }
+            
+            state.lastSpawn = Date.now();
+        }
+        
+        // Color balance spawns (fixed rate ~2.5 seconds, doesn't scale with difficulty)
+        if (Date.now() - state.lastBalanceSpawn > 2500) {
+            spawnColorBalance();
+            state.lastBalanceSpawn = Date.now();
+        }
+
+        // Auto bot bonus
+        if (state.effects.autoBot) {
+            runAutoBot();
+        }
+        
+        // Auto bot PERK (separate from bonus)
+        if (state.perkMods.autoBotInterval > 0) {
+            state.autoBotPerkTimer += dt;
+            if (state.autoBotPerkTimer >= state.perkMods.autoBotInterval) {
+                state.autoBotPerkTimer = 0;
+                state.effects.autoBot = true;
+                setTimeout(() => state.effects.autoBot = false, 3000);
+            }
+        }
+        
+        // Update agents
+        updateAgents(dt);
+        
+        // Update wave agents
+        updateWaveAgents(dt);
+        
+        // Update meteorites
+        updateMeteorites(dt);
+
+        // Update circles
+        for (const c of state.circles) {
+            if (c.isDead) continue;
+
+            // Growth
+            // Growth - capped at maxBalloonRadius
+            c.radius += config.growthRate * dt;
+            c.radius = Math.min(c.radius, config.maxBalloonRadius);
+            c.bonusAngle += 2 * dt;
+
+            // Path collision detection - slightly forgiving for better feel
+            if (state.isDrawing && c.colorIdx === state.chainColorIdx && !state.chain.includes(c)) {
+                for (let i = 0; i < state.pathPoints.length - 1; i++) {
+                    if (distToSegment(c, state.pathPoints[i], state.pathPoints[i + 1]) < c.radius * 1.1) {
+                        state.chain.push(c);
+                        createParticles(c.x, c.y, c.color.hex, 5);
+                        break;
+                    }
+                }
+            }
+
+            // Stress handling
+            if (state.chain.includes(c)) {
+                c.stress = 0;
+                c.squishTimer = 0;
+            } else {
+                // Sturdy effect slows stress accumulation
+                const stressRate = state.effects.sturdy ? 2.0 : 5.0;
+                const popThreshold = state.effects.sturdy ? 1.2 : 0.6;
+                
+                if (c.stress > c.radius * 0.1) {
+                    c.squishTimer += dt * stressRate;
+                } else {
+                    c.squishTimer = Math.max(0, c.squishTimer - dt);
+                }
+
+                if (c.squishTimer > popThreshold) {
+                    createExplosion(c.x, c.y, '#fff', c.radius);
+                    
+                    // Check lethal protection
+                    if (state.lives <= 1 && state.lethalProtectionStacks > 0) {
+                        state.lethalProtectionStacks--;
+                        state.lives = 6;  // Heal to 5 + 1 (was going to lose)
+                        // Clear the board
+                        state.circles.forEach(circle => {
+                            if (!circle.isDead) {
+                                createExplosion(circle.x, circle.y, circle.color.hex, circle.radius);
+                                circle.isDead = true;
+                            }
+                        });
+                        spawnFloatingText('SECOND CHANCE!', canvas.width / 2, canvas.height / 2, '#FFD700', 40);
+                        playSound('levelUp');
+                    } else {
+                        state.lives--;
+                        state.streak = 0;
+                        spawnFloatingText('POP!', c.x, c.y, '#ff0000', 30);
+                        playSound('pop');
+                        
+                        if (state.lives <= 0) {
+                            gameOver();
+                        }
+                    }
+                    c.isDead = true;
+                }
+            }
+        }
+
+        // Physics
+        resolveCollisions(dt);
+
+        // Clean up dead circles
+        state.circles = state.circles.filter(c => !c.isDead);
+
+        // Pressure warning
+        pressureWarn.style.opacity = state.circles.some(c => c.squishTimer > 0) ? 1 : 0;
+
+        // Update particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+            const p = state.particles[i];
+            p.life -= 2.0 * dt;
+
+            if (p.type === 'ring') {
+                p.size += 100 * dt;
+            } else {
+                p.x += p.vx;
+                p.y += p.vy;
+            }
+
+            if (p.life <= 0) {
+                state.particles.splice(i, 1);
+            }
+        }
+
+        // Update animations
+        for (let i = state.animations.length - 1; i >= 0; i--) {
+            const a = state.animations[i];
+            a.life -= dt;
+            if (a.type === 'text') a.y += a.vy;
+            if (a.life <= 0) state.animations.splice(i, 1);
+        }
+
+        // Update HUD animations
+        for (let i = state.hudAnimations.length - 1; i >= 0; i--) {
+            const h = state.hudAnimations[i];
+            if (h.type === 'botLine') {
+                h.life--;
+                if (h.life <= 0) state.hudAnimations.splice(i, 1);
+            }
+        }
+
+        updateHUD();
+    }
+
+    // ============================================================
+    // RENDER LOOP
+    // ============================================================
+    
+    function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Background
+        const bgGrad = ctx.createRadialGradient(
+            canvas.width / 2, canvas.height / 2, 0,
+            canvas.width / 2, canvas.height / 2, canvas.height
+        );
+
+        if (state.isDrawing && state.chainColorIdx !== null) {
+            bgGrad.addColorStop(0, COLORS[state.chainColorIdx].hex + '1a');
+            bgGrad.addColorStop(1, '#050505');
+        } else {
+            bgGrad.addColorStop(0, '#1a0b2e');
+            bgGrad.addColorStop(1, '#000000');
+        }
+
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Render circles
+        for (const c of state.circles) {
+            if (c.isDead) continue;
+            renderCircle(c);
+        }
+
+        // Render HUD animations
+        for (const h of state.hudAnimations) {
+            if (h.type === 'botLine') {
+                ctx.save();
+                ctx.strokeStyle = h.color;
+                ctx.lineWidth = 5;
+                ctx.globalAlpha = h.life / 20;
+                ctx.beginPath();
+                ctx.moveTo(h.path[0].x, h.path[0].y);
+                ctx.lineTo(h.path[1].x, h.path[1].y);
+                ctx.lineTo(h.path[2].x, h.path[2].y);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        // Render chain path
+        if (state.pathPoints.length > 0) {
+            renderChainPath();
+        }
+
+        // Render particles (additive blending)
+        ctx.globalCompositeOperation = 'lighter';
+        for (const p of state.particles) {
+            ctx.globalAlpha = p.life;
+            if (p.type === 'ring') {
+                ctx.strokeStyle = p.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.globalCompositeOperation = 'source-over';
+
+        // Render floating text
+        for (const a of state.animations) {
+            if (a.type === 'text') {
+                ctx.globalAlpha = Math.min(1, a.life * 2);
+                ctx.save();
+                ctx.translate(a.x, a.y);
+                const scale = 1 + Math.sin((1 - a.life) * Math.PI);
+                ctx.scale(scale, scale);
+                ctx.fillStyle = a.color;
+                ctx.shadowColor = 'black';
+                ctx.shadowBlur = 4;
+                ctx.font = `900 ${a.size}px 'Exo 2'`;
+                ctx.textAlign = 'center';
+                ctx.fillText(a.text, 0, 0);
+                ctx.restore();
+            }
+        }
+        
+        // Render agents
+        for (const agent of state.agents) {
+            ctx.save();
+            ctx.fillStyle = '#00d2d3';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00d2d3';
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, 12, 0, Math.PI * 2);
+            ctx.fill();
+            // Agent eye
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(agent.x + agent.vx * 0.03, agent.y + agent.vy * 0.03, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        // Render wave agents (red)
+        for (const agent of state.waveAgents) {
+            ctx.save();
+            ctx.fillStyle = '#FF3B3B';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#FF3B3B';
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, 14, 0, Math.PI * 2);
+            ctx.fill();
+            // Agent eye
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(agent.x + agent.vx * 0.03, agent.y + agent.vy * 0.03, 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Render wave if active
+            if (agent.waveActive && agent.waveRadius > 0) {
+                ctx.strokeStyle = '#FF3B3B';
+                ctx.lineWidth = 4;
+                ctx.globalAlpha = 1 - (agent.waveRadius / 80);  // Fade out as it expands
+                ctx.beginPath();
+                ctx.arc(agent.x, agent.y, agent.waveRadius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+        
+        // Render meteorites (shadows growing)
+        for (const m of state.meteorites) {
+            ctx.save();
+            ctx.globalAlpha = 0.3 + m.progress * 0.5;
+            ctx.fillStyle = '#FF9F43';
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#FF9F43';
+            ctx.beginPath();
+            ctx.arc(m.x, m.targetY, m.radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Impact warning circle
+            ctx.strokeStyle = '#FF9F43';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(m.x, m.targetY, m.maxRadius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+        }
+
+        ctx.globalAlpha = 1;
+    }
+
+    function renderCircle(c) {
+        const r = c.radius;
+        let shakeX = 0, shakeY = 0;
+
+        if (c.squishTimer > 0.2) {
+            shakeX = (Math.random() - 0.5) * 4;
+            shakeY = (Math.random() - 0.5) * 4;
+        }
+
+        const drawX = c.x + shakeX;
+        const drawY = c.y + shakeY;
+
+        // Sturdy effect shows a shield indicator
+        if (state.effects.sturdy) {
+            ctx.strokeStyle = 'rgba(0, 230, 118, 0.5)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(drawX, drawY, r + 5, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        const stressFactor = Math.min(1, c.squishTimer / 0.6);
+
+        // Gradient
+        const grad = ctx.createRadialGradient(
+            drawX - r * 0.3, drawY - r * 0.3, r * 0.1,
+            drawX, drawY, r
+        );
+
+        // Rainbow balloon special gradient
+        if (c.isRainbow) {
+            const t = Date.now() * 0.002;
+            grad.addColorStop(0, '#fff');
+            grad.addColorStop(0.2, `hsl(${(t * 60) % 360}, 100%, 70%)`);
+            grad.addColorStop(0.5, `hsl(${(t * 60 + 120) % 360}, 100%, 60%)`);
+            grad.addColorStop(0.8, `hsl(${(t * 60 + 240) % 360}, 100%, 50%)`);
+            grad.addColorStop(1, '#000');
+        } else if (stressFactor > 0.5) {
+            const flash = Math.sin(Date.now() * 0.02) > 0;
+            grad.addColorStop(0, '#fff');
+            grad.addColorStop(0.5, flash ? '#ff0000' : '#fff');
+            grad.addColorStop(1, '#000');
+        } else {
+            grad.addColorStop(0, '#fff');
+            grad.addColorStop(0.3, c.color.hex);
+            grad.addColorStop(1, '#000');
+        }
+
+        ctx.save();
+        
+        // Rainbow balloon has special glow
+        if (c.isRainbow) {
+            const t = Date.now() * 0.003;
+            ctx.shadowBlur = 25 + Math.sin(t) * 10;
+            ctx.shadowColor = `hsl(${(t * 30) % 360}, 100%, 70%)`;
+        } else {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = c.color.glow;
+        }
+        
+        // If this is the start circle of the chain, add intense inner glow
+        const isStartCircle = state.chain.length > 0 && state.chain[0] === c;
+        if (isStartCircle) {
+            ctx.shadowBlur = 30 + Math.sin(Date.now() * 0.01) * 10;
+            ctx.shadowColor = '#fff';
+        }
+        
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(drawX, drawY, r, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Add pulsing inner overlay for start circle
+        if (isStartCircle) {
+            const pulseAlpha = 0.3 + Math.sin(Date.now() * 0.008) * 0.2;
+            ctx.fillStyle = `rgba(255, 255, 255, ${pulseAlpha})`;
+            ctx.beginPath();
+            ctx.arc(drawX, drawY, r * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.strokeStyle = state.chain.includes(c) ? '#fff' : c.color.hex;
+        ctx.lineWidth = state.chain.includes(c) ? 4 : 2;
+        ctx.stroke();
+
+        // Start indicator - outer dashed ring
+        if (isStartCircle) {
+            const pulse = 1.3 + Math.sin(Date.now() * 0.01) * 0.2;
+            ctx.beginPath();
+            ctx.arc(drawX, drawY, r * pulse, 0, Math.PI * 2);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([10, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // Bonus icon
+        if (c.bonus) {
+            ctx.translate(drawX, drawY);
+            ctx.rotate(Math.sin(c.bonusAngle) * 0.2);
+            drawBonusIcon(ctx, c.bonus.type, r);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+        }
+
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    }
+
+    function renderChainPath() {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = COLORS[state.chainColorIdx].hex;
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = COLORS[state.chainColorIdx].hex;
+
+        ctx.beginPath();
+        state.pathPoints.forEach((p, i) => {
+            if (!isValidNumber(p.x) || !isValidNumber(p.y)) return;
+            if (i === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+        });
+
+        if (state.isDrawing) {
+            ctx.lineTo(state.pointerPos.x, state.pointerPos.y);
+        }
+        ctx.stroke();
+
+        // Inner white line
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawBonusIcon(ctx, type, r) {
+        const s = r * 0.6;
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = Math.max(2, r / 10);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+
+        switch (type) {
+            case 'extraLife':
+                const topCurveHeight = s * 0.3;
+                ctx.moveTo(0, topCurveHeight);
+                ctx.bezierCurveTo(0, 0, -s, 0, -s, topCurveHeight);
+                ctx.bezierCurveTo(-s, (s + topCurveHeight) / 2, 0, s, 0, s);
+                ctx.bezierCurveTo(0, s, s, (s + topCurveHeight) / 2, s, topCurveHeight);
+                ctx.bezierCurveTo(s, 0, 0, 0, 0, topCurveHeight);
+                ctx.fill();
+                break;
+
+            case 'shield':
+                ctx.moveTo(-s * 0.6, -s * 0.6);
+                ctx.lineTo(s * 0.6, -s * 0.6);
+                ctx.lineTo(s * 0.6, 0);
+                ctx.quadraticCurveTo(s * 0.6, s * 0.8, 0, s);
+                ctx.quadraticCurveTo(-s * 0.6, s * 0.8, -s * 0.6, 0);
+                ctx.closePath();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, -s * 0.4);
+                ctx.lineTo(0, s * 0.6);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(-s * 0.4, 0);
+                ctx.lineTo(s * 0.4, 0);
+                ctx.stroke();
+                break;
+
+            case 'clearAll':
+                ctx.arc(0, 0, s * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+                for (let i = 0; i < 3; i++) {
+                    ctx.rotate(Math.PI * 2 / 3);
+                    ctx.beginPath();
+                    ctx.arc(0, s * 0.7, s * 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                break;
+
+            case 'clearColor':
+                ctx.arc(0, s * 0.4, s * 0.5, 0, Math.PI, false);
+                ctx.lineTo(0, -s * 0.8);
+                ctx.closePath();
+                ctx.fill();
+                break;
+
+            case 'shrink':
+                ctx.moveTo(-s, -s);
+                ctx.lineTo(-s * 0.4, -s * 0.4);
+                ctx.stroke();
+                ctx.moveTo(-s, -s * 0.4);
+                ctx.lineTo(-s * 0.4, -s * 0.4);
+                ctx.lineTo(-s * 0.4, -s);
+                ctx.stroke();
+                ctx.moveTo(s, s);
+                ctx.lineTo(s * 0.4, s * 0.4);
+                ctx.stroke();
+                ctx.moveTo(s, s * 0.4);
+                ctx.lineTo(s * 0.4, s * 0.4);
+                ctx.lineTo(s * 0.4, s);
+                ctx.stroke();
+                break;
+
+            case 'extender':
+                ctx.arc(0, 0, s * 0.6, 0, Math.PI, false);
+                ctx.lineTo(-s * 0.6, -s * 0.6);
+                ctx.lineTo(-s * 0.3, -s * 0.6);
+                ctx.lineTo(-s * 0.3, 0);
+                ctx.arc(0, 0, s * 0.3, Math.PI, 0, true);
+                ctx.lineTo(s * 0.3, -s * 0.6);
+                ctx.lineTo(s * 0.6, -s * 0.6);
+                ctx.lineTo(s * 0.6, 0);
+                ctx.fill();
+                break;
+
+            case 'autoBot':
+                ctx.rect(-s * 0.7, -s * 0.6, s * 1.4, s * 1.2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(-s * 0.3, -s * 0.1, s * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(s * 0.3, -s * 0.1, s * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(-s * 0.3, s * 0.3);
+                ctx.lineTo(s * 0.3, s * 0.3);
+                ctx.stroke();
+                break;
+
+            case 'ghost':
+                ctx.moveTo(-s * 0.7, s * 0.7);
+                ctx.lineTo(-s * 0.7, 0);
+                ctx.arc(0, 0, s * 0.7, Math.PI, 0);
+                ctx.lineTo(s * 0.7, s * 0.7);
+                ctx.lineTo(s * 0.35, s * 0.5);
+                ctx.lineTo(0, s * 0.7);
+                ctx.lineTo(-s * 0.35, s * 0.5);
+                ctx.closePath();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(-s * 0.3, -s * 0.1, s * 0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(s * 0.3, -s * 0.1, s * 0.1, 0, Math.PI * 2);
+                ctx.fill();
+                break;
+
+            case 'laser':
+                ctx.moveTo(s * 0.2, -s);
+                ctx.lineTo(-s * 0.4, 0);
+                ctx.lineTo(0, 0);
+                ctx.lineTo(-s * 0.2, s);
+                ctx.lineTo(s * 0.4, 0);
+                ctx.lineTo(0, 0);
+                ctx.closePath();
+                ctx.fill();
+                break;
+
+            case 'doubleMult':
+                ctx.font = 'bold ' + (s * 1.2) + 'px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#fff';
+                ctx.fillText('x2', 0, 0);
+                break;
+
+            case 'unify':
+                // Draw a merging symbol (arrows pointing inward)
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                // Center circle
+                ctx.arc(0, 0, s * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                // Four arrows pointing inward
+                for (let i = 0; i < 4; i++) {
+                    ctx.save();
+                    ctx.rotate(i * Math.PI / 2);
+                    ctx.beginPath();
+                    ctx.moveTo(s * 0.9, 0);
+                    ctx.lineTo(s * 0.5, 0);
+                    ctx.moveTo(s * 0.6, -s * 0.15);
+                    ctx.lineTo(s * 0.5, 0);
+                    ctx.lineTo(s * 0.6, s * 0.15);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                break;
+        }
+    }
+
+    // ============================================================
+    // UI MANAGEMENT
+    // ============================================================
+    
+    function updateHUD() {
+        if (ui.score) ui.score.innerText = state.score.toLocaleString();
+        if (ui.lives) ui.lives.innerText = state.lives;
+        
+        // Show current chain length when drawing, otherwise show progress to next life
+        if (ui.chain) {
+            if (state.isDrawing) {
+                ui.chain.innerText = state.chain.length;
+            } else {
+                const progress = state.chainsCompleted % 3;
+                ui.chain.innerText = progress + '/3';
+            }
+        }
+
+        if (state.isDrawing && state.chainColorIdx !== null) {
+            hud.style.background = COLORS[state.chainColorIdx].hex;
+            hud.style.boxShadow = `0 0 20px ${COLORS[state.chainColorIdx].hex}`;
+        } else {
+            hud.style.background = 'rgba(10, 10, 10, 0.9)';
+            hud.style.boxShadow = '0 5px 20px rgba(0,0,0,0.5)';
+        }
+    }
+
+    function setScreen(name) {
+        state.screen = name;
+        ui.overlays.forEach(o => o.classList.remove('active'));
+
+        switch (name) {
+            case 'start':
+                document.getElementById('startScreen').classList.add('active');
+                updateMainMenuProfile();
+                break;
+            case 'paused':
+                document.getElementById('pauseMenu').classList.add('active');
+                updatePausePerksDisplay();
+                break;
+            case 'wiki':
+                document.getElementById('wikiScreen').classList.add('active');
+                break;
+            case 'howtoplay':
+                document.getElementById('howToPlayScreen').classList.add('active');
+                break;
+            case 'customize':
+                document.getElementById('customizeScreen').classList.add('active');
+                populateCustomizeGrids();
+                break;
+            case 'gameover':
+                document.getElementById('gameOverScreen').classList.add('active');
+                document.getElementById('finalScoreDisplay').innerText = state.score.toLocaleString();
+                document.getElementById('finalTimeDisplay').innerText = timeVal.innerText;
+                document.getElementById('finalChainsDisplay').innerText = state.chainsCompleted;
+                document.getElementById('finalLongestDisplay').innerText = state.longestChain;
+                document.getElementById('finalBonusesDisplay').innerText = state.bonusesCollected;
+                break;
+        }
+    }
+    
+    // Update main menu profile display
+    function updateMainMenuProfile() {
+        document.getElementById('profileName').innerText = playerData.name;
+        document.getElementById('profileLevel').innerText = playerData.level;
+        
+        const xpProgress = (playerData.totalXP / getXPForLevel(playerData.level)) * 100;
+        document.getElementById('profileXPFill').style.width = xpProgress + '%';
+        
+        // Update logo based on selection
+        const logoIcons = {
+            'default': '⭐', 'star': '⭐', 'flame': '🔥', 'lightning': '⚡',
+            'crown': '👑', 'diamond': '💎', 'skull': '💀', 'phoenix': '🦅', 'nexus': '🌀'
+        };
+        document.getElementById('profileLogo').innerText = logoIcons[playerData.selectedLogo] || '⭐';
+        
+        // Apply border color
+        const border = REWARDS.borders.find(b => b.id === playerData.selectedBorder);
+        if (border && border.color !== 'transparent') {
+            if (border.color === 'rainbow') {
+                document.getElementById('profileLogo').style.borderImage = 'linear-gradient(45deg, #FF3B3B, #FFD700, #00E676, #3B8BFF, #9B59B6) 1';
+            } else {
+                document.getElementById('profileLogo').style.borderColor = border.color;
+            }
+        }
+    }
+    
+    // Populate customize grids
+    function populateCustomizeGrids() {
+        // Set name input value
+        const nameInput = document.getElementById('customizeNameInput');
+        if (nameInput) {
+            nameInput.value = playerData.name;
+        }
+        
+        const logoIcons = {
+            'default': '⭐', 'star': '⭐', 'flame': '🔥', 'lightning': '⚡',
+            'crown': '👑', 'diamond': '💎', 'skull': '💀', 'phoenix': '🦅', 'nexus': '🌀'
+        };
+        
+        // Logos
+        const logoGrid = document.getElementById('logoGrid');
+        logoGrid.innerHTML = '';
+        REWARDS.logos.forEach(logo => {
+            const item = document.createElement('div');
+            item.className = 'customize-item';
+            if (playerData.level < logo.level) item.classList.add('locked');
+            if (playerData.selectedLogo === logo.id) item.classList.add('selected');
+            item.innerText = logoIcons[logo.id] || '?';
+            if (playerData.level < logo.level) {
+                const lvl = document.createElement('span');
+                lvl.className = 'unlock-level';
+                lvl.innerText = 'Lvl ' + logo.level;
+                item.appendChild(lvl);
+            }
+            item.onclick = () => {
+                if (playerData.level >= logo.level) {
+                    playerData.selectedLogo = logo.id;
+                    savePlayerData();
+                    populateCustomizeGrids();
+                }
+            };
+            logoGrid.appendChild(item);
+        });
+        
+        // Borders
+        const borderGrid = document.getElementById('borderGrid');
+        borderGrid.innerHTML = '';
+        REWARDS.borders.forEach(border => {
+            const item = document.createElement('div');
+            item.className = 'customize-item';
+            if (playerData.level < border.level) item.classList.add('locked');
+            if (playerData.selectedBorder === border.id) item.classList.add('selected');
+            if (border.color === 'rainbow') {
+                item.style.background = 'linear-gradient(45deg, #FF3B3B, #FFD700, #00E676, #3B8BFF, #9B59B6)';
+            } else if (border.color !== 'transparent') {
+                item.style.background = border.color;
+            }
+            item.innerText = border.id === 'none' ? '∅' : '';
+            if (playerData.level < border.level) {
+                const lvl = document.createElement('span');
+                lvl.className = 'unlock-level';
+                lvl.innerText = 'Lvl ' + border.level;
+                item.appendChild(lvl);
+            }
+            item.onclick = () => {
+                if (playerData.level >= border.level) {
+                    playerData.selectedBorder = border.id;
+                    savePlayerData();
+                    populateCustomizeGrids();
+                }
+            };
+            borderGrid.appendChild(item);
+        });
+        
+        // Font Colors
+        const fontGrid = document.getElementById('fontColorGrid');
+        fontGrid.innerHTML = '';
+        REWARDS.fontColors.forEach(font => {
+            const item = document.createElement('div');
+            item.className = 'customize-item';
+            if (playerData.level < font.level) item.classList.add('locked');
+            if (playerData.selectedFontColor === font.id) item.classList.add('selected');
+            item.innerText = 'A';
+            item.style.fontFamily = 'Orbitron';
+            item.style.fontWeight = 'bold';
+            if (font.color === 'prismatic') {
+                item.style.background = 'linear-gradient(45deg, #FF3B3B, #FFD700, #00E676, #3B8BFF)';
+                item.style.webkitBackgroundClip = 'text';
+                item.style.webkitTextFillColor = 'transparent';
+            } else {
+                item.style.color = font.color;
+            }
+            if (playerData.level < font.level) {
+                const lvl = document.createElement('span');
+                lvl.className = 'unlock-level';
+                lvl.innerText = 'Lvl ' + font.level;
+                item.appendChild(lvl);
+            }
+            item.onclick = () => {
+                if (playerData.level >= font.level) {
+                    playerData.selectedFontColor = font.id;
+                    savePlayerData();
+                    populateCustomizeGrids();
+                }
+            };
+            fontGrid.appendChild(item);
+        });
+    }
+    
+    // Update pause menu perks display
+    function updatePausePerksDisplay() {
+        const grid = document.getElementById('pausePerksGrid');
+        grid.innerHTML = '';
+        
+        if (state.activePerks.length === 0) {
+            grid.innerHTML = '<div class="pause-perks-empty">No perks selected yet</div>';
+            return;
+        }
+        
+        // Perk icons
+        const perkIcons = {
+            'difficulty': '⚡', 'luck': '🍀', 'xp': '📚', 'bonusEfficacy': '💪',
+            'bonusSpawn': '🎁', 'randomBonus': '🎲', 'agent': '🤖', 'waveAgent': '🔴',
+            'agentSpeed': '⏱️', 'chainPop': '💥', 'sizeReduction': '🔬', 'meteorite': '☄️',
+            'colorChain': '🌈', 'autoBotPerk': '🤖', 'laserPerk': '⚡', 'lethalProtection': '🛡️'
+        };
+        
+        // Group perks by ID and find highest rarity
+        const perkGroups = {};
+        state.activePerks.forEach(p => {
+            if (!perkGroups[p.perk.id]) {
+                perkGroups[p.perk.id] = { perks: [], highestRarity: p.rarity, totalStacks: 0 };
+            }
+            perkGroups[p.perk.id].perks.push(p);
+            perkGroups[p.perk.id].totalStacks += p.stacks;
+            
+            // Track highest rarity
+            const rarityOrder = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC'];
+            if (rarityOrder.indexOf(p.rarity) > rarityOrder.indexOf(perkGroups[p.perk.id].highestRarity)) {
+                perkGroups[p.perk.id].highestRarity = p.rarity;
+            }
+        });
+        
+        Object.entries(perkGroups).forEach(([perkId, group]) => {
+            const item = document.createElement('div');
+            item.className = 'pause-perk-item';
+            
+            const rarityColor = RARITIES[group.highestRarity].color;
+            item.style.borderColor = rarityColor;
+            item.style.background = `${rarityColor}20`;
+            item.style.boxShadow = `inset 0 0 15px ${rarityColor}40`;
+            
+            item.innerText = perkIcons[perkId] || '?';
+            item.title = group.perks[0].perk.name;
+            
+            if (group.totalStacks > 1) {
+                const stack = document.createElement('div');
+                stack.className = 'pause-perk-stack';
+                stack.innerText = group.totalStacks + 'x';
+                item.appendChild(stack);
+            }
+            
+            grid.appendChild(item);
+        });
+    }
+
+    function togglePause() {
+        if (state.screen === 'playing') {
+            setScreen('paused');
+        } else if (state.screen === 'paused') {
+            setScreen('playing');
+        }
+    }
+
+    // ============================================================
+    // GAME CONTROL
+    // ============================================================
+    
+    function startGame() {
+        // Reset state
+        state.score = 0;
+        state.lives = 10;
+        state.circles = [];
+        state.chain = [];
+        state.particles = [];
+        state.animations = [];
+        state.hudAnimations = [];
+        state.gameTime = 0;
+        state.streak = 0;
+        state.multiplier = 1;
+        state.chainsCompleted = 0;
+        state.longestChain = 0;
+        state.bonusesCollected = 0;
+        state.isDrawing = false;
+        state.pathPoints = [];
+        state.lastSpawn = 0;
+        state.lastBalanceSpawn = 0;
+        state.effects = {
+            shield: false,
+            extender: false,
+            autoBot: false,
+            sturdy: false,
+            laser: false,
+            doubleMult: false,
+            unifyColor: null
+        };
+        
+        // Reset new systems
+        state.runXP = 0;
+        state.runLevel = 1;
+        state.luck = 0;  // Luck now starts at 0, only from perks
+        state.rerolls = 3;
+        state.activePerks = [];
+        state.perkSelectionActive = false;
+        state.perkChoices = [];
+        state.pendingPerkSelections = [];
+        state.currentPerkType = 'levelup';
+        state.perkSelectionScheduled = false;
+        state.agents = [];
+        state.agentTimer = 0;
+        state.waveAgents = [];
+        state.waveAgentTimer = 0;
+        state.meteorites = [];
+        state.meteoriteTimer = 0;
+        state.autoBotPerkTimer = 0;
+        state.lethalProtectionStacks = 0;
+        state.chainsSinceRandomBonus = 0;
+        
+        // Reset perk mods
+        state.perkMods = {
+            difficulty: 1.0,
+            points: 1.0,
+            luck: 0,
+            xp: 1.0,
+            bonusEfficacy: 1.0,
+            bonusSpawn: 0,
+            randomBonusInterval: 0,
+            chainPopCount: 0,
+            sizeReductionThreshold: 0,
+            meteoriteInterval: 0,
+            colorChainBonus: 0,
+            autoBotInterval: 0,
+            laserOnChain: false,
+            agentInterval: 0,
+            waveAgentInterval: 0,
+            agentSpeedBoost: 0
+        };
+
+        // Reset config
+        config.spawnRate = 1800;
+        config.growthRate = 3.0;
+        config.maxBalloonRadius = 80;
+        config.maxCircles = 30;
+        config.survivalMode = false;
+        
+        // Initialize audio on first game start
+        if (!audioCtx) initAudio();
+
+        // Spawn initial circles - ensure at least 3 of each color
+        for (let colorIdx = 0; colorIdx < 4; colorIdx++) {
+            for (let i = 0; i < 3; i++) {
+                spawnCircle(colorIdx);
+            }
+        }
+
+        setScreen('playing');
+        updateXPBar();  // Initialize XP bar display
+        playerData.totalRuns++;
+        savePlayerData();
+    }
+
+    function gameOver() {
+        // Award player XP (score / 10)
+        const earnedXP = Math.floor(state.score / 10);
+        addPlayerXP(earnedXP);
+        
+        // Update XP display
+        const xpDisplay = document.getElementById('xpGainDisplay');
+        if (xpDisplay) {
+            xpDisplay.innerText = `+${earnedXP} Player XP (Level ${playerData.level})`;
+        }
+        
+        // Populate perks display
+        const perksContainer = document.getElementById('gameOverPerks');
+        if (perksContainer) {
+            if (state.activePerks.length === 0) {
+                perksContainer.style.display = 'none';
+            } else {
+                perksContainer.style.display = 'block';
+                
+                const perkIcons = {
+                    'difficulty': '⚡', 'luck': '🍀', 'xp': '📚', 'bonusEfficacy': '💪',
+                    'bonusSpawn': '🎁', 'randomBonus': '🎲', 'agent': '🤖', 'waveAgent': '🔴',
+                    'agentSpeed': '⏱️', 'chainPop': '💥', 'sizeReduction': '🔬', 'meteorite': '☄️',
+                    'colorChain': '🌈', 'autoBotPerk': '🤖', 'laserPerk': '⚡', 'lethalProtection': '🛡️'
+                };
+                
+                // Group perks by ID
+                const perkGroups = {};
+                state.activePerks.forEach(p => {
+                    if (!perkGroups[p.perk.id]) {
+                        perkGroups[p.perk.id] = { perk: p, stacks: 0, highestRarity: p.rarity };
+                    }
+                    perkGroups[p.perk.id].stacks += p.stacks;
+                    // Track highest rarity
+                    const rarityOrder = ['COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC'];
+                    if (rarityOrder.indexOf(p.rarity) > rarityOrder.indexOf(perkGroups[p.perk.id].highestRarity)) {
+                        perkGroups[p.perk.id].highestRarity = p.rarity;
+                    }
+                });
+                
+                let html = '<div class="gameover-perks-title">PERKS OBTAINED</div><div class="gameover-perks-list">';
+                
+                Object.values(perkGroups).forEach(group => {
+                    const icon = perkIcons[group.perk.perk.id] || '⭐';
+                    const stackText = group.stacks > 1 ? ` x${group.stacks}` : '';
+                    html += `<div class="gameover-perk-item ${group.highestRarity.toLowerCase()}">${icon} ${group.perk.perk.name}${stackText}</div>`;
+                });
+                
+                html += '</div>';
+                perksContainer.innerHTML = html;
+            }
+        }
+        
+        // Save to local leaderboard
+        addToLeaderboard(state.score);
+        
+        setScreen('gameover');
+    }
+    
+    function addToLeaderboard(score) {
+        const entry = {
+            name: playerData.name,
+            score: score,
+            time: formatTime(state.gameTime),
+            date: new Date().toLocaleDateString()
+        };
+        
+        playerData.localHighScores.push(entry);
+        playerData.localHighScores.sort((a, b) => b.score - a.score);
+        playerData.localHighScores = playerData.localHighScores.slice(0, 5);
+        savePlayerData();
+    }
+    
+    // Track perk selection animation timeouts
+    let perkAnimationTimeouts = [];
+    
+    // Perk selection UI functions
+    function showPerkSelection() {
+        const perkScreen = document.getElementById('perkScreen');
+        const header = perkScreen.querySelector('.perk-header');
+        const subtitle = perkScreen.querySelector('.perk-subtitle');
+        const actions = perkScreen.querySelector('.perk-actions');
+        const choicesContainer = document.getElementById('perkChoices');
+        const titleElement = perkScreen.querySelector('.perk-title');
+        const levelElement = perkScreen.querySelector('.perk-level');
+        
+        // Clear any pending animation timeouts from previous selection
+        perkAnimationTimeouts.forEach(t => clearTimeout(t));
+        perkAnimationTimeouts = [];
+        
+        // Reset animations and clear old content
+        header.classList.remove('animate-in');
+        subtitle.classList.remove('animate-in');
+        actions.classList.remove('animate-in');
+        choicesContainer.innerHTML = '';  // Clear old cards immediately
+        
+        // Update title based on perk type
+        if (state.currentPerkType === 'rainbow') {
+            titleElement.innerText = 'EXTRA PERK!';
+            titleElement.style.color = '#FF9F43';  // Orange for rainbow
+            levelElement.innerHTML = '<span style="color:#FFD700">🌈 Rainbow Bonus</span>';
+        } else {
+            titleElement.innerText = 'LEVEL UP!';
+            titleElement.style.color = '#FFD700';  // Gold for level up
+            levelElement.innerHTML = 'Level <span id="perkLevelDisplay">' + state.runLevel + '</span>';
+        }
+        
+        // Show screen
+        perkScreen.classList.add('active');
+        
+        // Store the current choices to verify they haven't changed
+        const currentChoices = state.perkChoices;
+        
+        // PHASE 1: Show title text first (header only)
+        requestAnimationFrame(() => {
+            // Animate header immediately
+            perkAnimationTimeouts.push(setTimeout(() => {
+                header.classList.add('animate-in');
+            }, 100));
+            
+            // PHASE 2: After showing title text, show perk choices
+            // Animate subtitle after header has been visible
+            perkAnimationTimeouts.push(setTimeout(() => {
+                subtitle.classList.add('animate-in');
+            }, 1000));
+            
+            // Create and animate perk choice cards - only if choices haven't changed
+            perkAnimationTimeouts.push(setTimeout(() => {
+                if (state.perkChoices === currentChoices && state.perkSelectionActive) {
+                    updatePerkSelectionUI();
+                }
+            }, 1200));
+            
+            // Animate actions last
+            perkAnimationTimeouts.push(setTimeout(() => {
+                actions.classList.add('animate-in');
+            }, 2000));
+        });
+    }
+    
+    function hidePerkSelection() {
+        // Clear any pending animation timeouts
+        perkAnimationTimeouts.forEach(t => clearTimeout(t));
+        perkAnimationTimeouts = [];
+        
+        const perkScreen = document.getElementById('perkScreen');
+        const header = perkScreen.querySelector('.perk-header');
+        const subtitle = perkScreen.querySelector('.perk-subtitle');
+        const actions = perkScreen.querySelector('.perk-actions');
+        const choicesContainer = document.getElementById('perkChoices');
+        
+        // Reset animations and clear content
+        header.classList.remove('animate-in');
+        subtitle.classList.remove('animate-in');
+        actions.classList.remove('animate-in');
+        choicesContainer.innerHTML = '';  // Clear cards on hide
+        
+        perkScreen.classList.remove('active');
+    }
+    
+    function updatePerkSelectionUI() {
+        const container = document.getElementById('perkChoices');
+        container.innerHTML = '';
+        
+        state.perkChoices.forEach((choice, index) => {
+            const card = document.createElement('div');
+            card.className = `perk-card ${choice.rarity.toLowerCase()}`;
+            const description = getPerkDescription(choice.perk, choice.rarity);
+            card.innerHTML = `
+                <div class="perk-card-name" style="color: ${RARITIES[choice.rarity].color}">${choice.perk.name}</div>
+                <div class="perk-card-desc">${description}</div>
+                <div class="perk-card-rarity" style="color: ${RARITIES[choice.rarity].color}">${choice.rarity}</div>
+            `;
+            card.onclick = () => selectPerk(choice);
+            container.appendChild(card);
+            
+            // Trigger animation with stagger - slower
+            setTimeout(() => {
+                card.classList.add('animate-in');
+            }, index * 250);
+        });
+        
+        const rerollBtn = document.getElementById('rerollBtn');
+        document.getElementById('rerollCount').innerText = state.rerolls;
+        rerollBtn.disabled = state.rerolls <= 0;
+    }
+    
+    // Settings functions
+    function openSettings() {
+        document.getElementById('settingsScreen').classList.add('active');
+        document.getElementById('sfxSlider').value = playerData.settings.sfxVolume * 100;
+        document.getElementById('musicSlider').value = playerData.settings.musicVolume * 100;
+    }
+    
+    function closeSettings() {
+        playerData.settings.sfxVolume = document.getElementById('sfxSlider').value / 100;
+        playerData.settings.musicVolume = document.getElementById('musicSlider').value / 100;
+        savePlayerData();
+        document.getElementById('settingsScreen').classList.remove('active');
+    }
+    
+    // Leaderboard functions
+    function showLeaderboard() {
+        document.getElementById('leaderboardScreen').classList.add('active');
+        updateLeaderboardUI();
+    }
+    
+    function updateLeaderboardUI() {
+        const container = document.getElementById('localLeaderboard');
+        container.innerHTML = '';
+        
+        // Get current player customization
+        const logoIcons = {
+            'default': '⭐', 'star': '⭐', 'flame': '🔥', 'lightning': '⚡',
+            'crown': '👑', 'diamond': '💎', 'skull': '💀', 'phoenix': '🦅', 'nexus': '🌀'
+        };
+        const playerIcon = logoIcons[playerData.selectedLogo] || '⭐';
+        const borderInfo = REWARDS.borders.find(b => b.id === playerData.selectedBorder) || REWARDS.borders[0];
+        const fontInfo = REWARDS.fontColors.find(f => f.id === playerData.selectedFontColor) || REWARDS.fontColors[0];
+        
+        // Determine border style
+        let borderStyle = '';
+        if (borderInfo.color === 'rainbow') {
+            borderStyle = 'border: 3px solid transparent; background: linear-gradient(#1a1a2e, #1a1a2e) padding-box, linear-gradient(45deg, #FF3B3B, #FFD700, #00E676, #3B8BFF, #9B59B6) border-box;';
+        } else if (borderInfo.color === 'transparent') {
+            borderStyle = 'border: 3px solid #00d2d3;';
+        } else {
+            borderStyle = `border: 3px solid ${borderInfo.color};`;
+        }
+        
+        // Determine name style
+        let nameStyle = '';
+        if (fontInfo.color === 'prismatic') {
+            nameStyle = 'background: linear-gradient(45deg, #FF3B3B, #FFD700, #00E676, #3B8BFF); -webkit-background-clip: text; -webkit-text-fill-color: transparent;';
+        } else {
+            nameStyle = `color: ${fontInfo.color};`;
+        }
+        
+        if (playerData.localHighScores.length === 0) {
+            container.innerHTML = '<div class="leaderboard-entry"><span style="color:#666">No scores yet</span></div>';
+        } else {
+            playerData.localHighScores.forEach((entry, index) => {
+                const div = document.createElement('div');
+                div.className = 'leaderboard-entry';
+                div.innerHTML = `
+                    <div class="lb-entry-icon" style="${borderStyle}">${playerIcon}</div>
+                    <span class="lb-entry-name" style="${nameStyle}">${entry.name}</span>
+                    <span class="lb-entry-score">${entry.score.toLocaleString()}</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        document.getElementById('lbProfileLevel').innerText = playerData.level;
+        document.getElementById('totalRunsDisplay').innerText = playerData.totalRuns;
+    }
+
+    // ============================================================
+    // MAIN GAME LOOP
+    // ============================================================
+    
+    function gameLoop(timestamp) {
+        const dt = Math.min(timestamp - lastTime, 100) / 1000; // Cap at 100ms, convert to seconds
+        lastTime = timestamp;
+
+        if (state.screen === 'playing') {
+            update(dt);
+        }
+
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // ============================================================
+    // EVENT BINDINGS
+    // ============================================================
+    
+    // Main Menu Buttons
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('restartBtn').addEventListener('click', startGame);
+    document.getElementById('leaderboardBtn').addEventListener('click', () => {
+        showLeaderboard();
+    });
+    document.getElementById('customizeBtn').addEventListener('click', () => setScreen('customize'));
+    document.getElementById('howToPlayBtn').addEventListener('click', () => setScreen('howtoplay'));
+    document.getElementById('closeHowToPlayBtn').addEventListener('click', () => setScreen('start'));
+    
+    // Profile section click - go to customize to change name
+    document.getElementById('profileSection').addEventListener('click', () => {
+        setScreen('customize');
+        // Focus the name input after a short delay
+        setTimeout(() => {
+            document.getElementById('customizeNameInput').focus();
+            document.getElementById('customizeNameInput').select();
+        }, 100);
+    });
+    
+    // Customize screen close - save name
+    document.getElementById('closeCustomizeBtn').addEventListener('click', () => {
+        const nameInput = document.getElementById('customizeNameInput');
+        const newName = nameInput.value.toUpperCase().trim() || 'PLAYER';
+        playerData.name = newName;
+        savePlayerData();
+        setScreen('start');
+    });
+    
+    // Pause Menu Buttons
+    document.getElementById('resumeBtn').addEventListener('click', togglePause);
+    document.getElementById('pauseBtn').addEventListener('click', togglePause);
+    document.getElementById('quitBtn').addEventListener('click', () => setScreen('start'));
+    document.getElementById('wikiBtn').addEventListener('click', () => setScreen('wiki'));
+    document.getElementById('closeWikiBtn').addEventListener('click', () => setScreen('paused'));
+    
+    // Perk selection buttons
+    document.getElementById('rerollBtn').addEventListener('click', () => {
+        rerollPerks();
+        updatePerkSelectionUI();
+    });
+    document.getElementById('skipPerkBtn').addEventListener('click', () => selectPerk(null));
+    
+    // Settings buttons
+    document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+    
+    // Leaderboard buttons
+    document.getElementById('closeLeaderboardBtn').addEventListener('click', () => {
+        document.getElementById('leaderboardScreen').classList.remove('active');
+    });
+    
+    // Volume sliders
+    document.getElementById('sfxSlider').addEventListener('input', (e) => {
+        document.getElementById('sfxValue').innerText = e.target.value + '%';
+    });
+    document.getElementById('musicSlider').addEventListener('input', (e) => {
+        document.getElementById('musicValue').innerText = e.target.value + '%';
+    });
+
+    // Mouse events
+    canvas.addEventListener('mousedown', e => handleStart(e.clientX, e.clientY));
+    canvas.addEventListener('mousemove', e => handleMove(e.clientX, e.clientY));
+    canvas.addEventListener('mouseup', handleEnd);
+    canvas.addEventListener('mouseleave', handleEnd);
+
+    // Touch events
+    canvas.addEventListener('touchstart', e => {
+        e.preventDefault();
+        handleStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        handleMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', e => {
+        e.preventDefault();
+        handleEnd();
+    }, { passive: false });
+
+    // ============================================================
+    // INITIALIZATION
+    // ============================================================
+    
+    // Load player data on startup
+    loadPlayerData();
+    
+    // Initialize main menu profile display
+    updateMainMenuProfile();
+    
+    // ============================================================
+    // START THE GAME
+    // ============================================================
+    
+    requestAnimationFrame(gameLoop);
+
+})();
+</script>
+</body>
+</html>
